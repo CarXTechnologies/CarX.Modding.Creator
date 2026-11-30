@@ -14,7 +14,6 @@ namespace CarX.Modding.Creator.Runtime
 		public const float DefaultStartDistance = 1000f;
 		public const float DefaultBaseHeight = 80f;
 		public const float DefaultHeightFalloff = 42.9f;
-		public static readonly Color DefaultInscatteringColor = new(0.426424f, 0.5487385f, 0.706f, 1f);
 
 		// The limits keep a map out of a white-out and away from values that break the image
 		public const float MinDensity = 0f;
@@ -26,12 +25,14 @@ namespace CarX.Modding.Creator.Runtime
 		public const float MinHeightFalloff = 0.001f;
 		public const float MaxHeightFalloff = 100f;
 
+		public static readonly Color defaultInscatteringColor = new(0.426424f, 0.5487385f, 0.706f, 1f);
+
 		public bool enabled;
 		public float density = DefaultDensity;
 		public float startDistance = DefaultStartDistance;
 		public float baseHeight = DefaultBaseHeight;
 		public float heightFalloff = DefaultHeightFalloff;
-		public Color inscatteringColor = DefaultInscatteringColor;
+		public Color inscatteringColor = defaultInscatteringColor;
 
 		public ModFogMeta Clamped()
 		{
@@ -41,9 +42,9 @@ namespace CarX.Modding.Creator.Runtime
 			copy.baseHeight = Clamp(baseHeight, MinBaseHeight, MaxBaseHeight, DefaultBaseHeight);
 			copy.heightFalloff = Clamp(heightFalloff, MinHeightFalloff, MaxHeightFalloff, DefaultHeightFalloff);
 			copy.inscatteringColor = new Color(
-				Clamp(inscatteringColor.r, 0f, 1f, DefaultInscatteringColor.r),
-				Clamp(inscatteringColor.g, 0f, 1f, DefaultInscatteringColor.g),
-				Clamp(inscatteringColor.b, 0f, 1f, DefaultInscatteringColor.b),
+				Clamp(inscatteringColor.r, 0f, 1f, defaultInscatteringColor.r),
+				Clamp(inscatteringColor.g, 0f, 1f, defaultInscatteringColor.g),
+				Clamp(inscatteringColor.b, 0f, 1f, defaultInscatteringColor.b),
 				1f);
 			return copy;
 		}

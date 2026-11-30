@@ -89,7 +89,7 @@ namespace CarX.Modding.Creator.Tests
 				Assert.IsNotNull(result.fog);
 				Assert.IsFalse(result.fog.enabled);
 				Assert.AreEqual(ModFogMeta.DefaultDensity, result.fog.density);
-				Assert.AreEqual(ModFogMeta.DefaultInscatteringColor, result.fog.inscatteringColor);
+				Assert.AreEqual(ModFogMeta.defaultInscatteringColor, result.fog.inscatteringColor);
 			}
 		}
 

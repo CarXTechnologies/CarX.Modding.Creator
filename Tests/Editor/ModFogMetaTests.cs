@@ -50,7 +50,7 @@ namespace CarX.Modding.Creator.Tests
 
 			Assert.AreEqual(ModFogMeta.DefaultDensity, result.density);
 			Assert.AreEqual(ModFogMeta.DefaultStartDistance, result.startDistance);
-			Assert.AreEqual(ModFogMeta.DefaultInscatteringColor.r, result.inscatteringColor.r);
+			Assert.AreEqual(ModFogMeta.defaultInscatteringColor.r, result.inscatteringColor.r);
 		}
 
 		[Test]
