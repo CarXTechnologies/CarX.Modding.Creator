@@ -12,7 +12,7 @@ namespace CarX.Modding.Creator.Runtime
 	{
 		public const float DefaultDensity = 0.5f;
 		public const float DefaultStartDistance = 1000f;
-		public const float DefaultBaseHeight = 80f;
+		public const float DefaultBaseHeight = 5f;
 		public const float DefaultHeightFalloff = 42.9f;
 
 		// The limits keep a map out of a white-out and away from values that break the image
