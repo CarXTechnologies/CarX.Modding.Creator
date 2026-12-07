@@ -2,7 +2,7 @@
 # Update: ModSystem/Render Core/Update Lock From Project Render Core or Tools~/RenderCoreMirror (extract).
 format	2
 provenance	package	3.2.0
-provenance	commit	b9fde1a3788ba371842cf2dc1def7cb97b02379a
+provenance	commit	c94f98cf3ae3bd011f56ea42e202da50944b5a30
 provenance	tool	2
 scope	excludeName	MAT_MATTESHADOW|MAT_SKIDMARK|MAT_SLOD|MAT_UNSUPPORTED
 scope	excludePrefix	MAT_CAR_|MAT_PARTICLE
@@ -74,9 +74,10 @@ prop	MAT_COLORMASK_ROUGHNESS_METALNESS_NORMAL	3	u_sNormalMap	type=4	label=Normal
 prop	MAT_DEFAULT	0	u_sTexture	type=4	label=Diffuse Map	tooltip=Default diffuse/albedo texture.	vectorLabels=
 prop	MAT_DEFAULT_ALPHABLEND	0	u_sTexture	type=4	label=Diffuse Map	tooltip=Default diffuse/albedo texture.	vectorLabels=
 prop	MAT_DEFAULT_ALPHABLEND	1	u_sPackedMap	type=4	label=Alpha Map	tooltip=Packed alpha texture. R - unused, G - unused, B - alpha, A - unused.	vectorLabels=
-prop	MAT_DEFAULT_ALPHATEST	0	u_vThirdColor	type=0	label=Alpha Chanel	tooltip=The alpha channel value is responsible for the alpha parameter during rendering. This parameter is controlled only by the alpha channel value.	vectorLabels=
-prop	MAT_DEFAULT_ALPHATEST	1	u_sTexture	type=4	label=Diffuse Map	tooltip=Default diffuse/albedo texture.	vectorLabels=
-prop	MAT_DEFAULT_ALPHATEST	2	u_sPackedMap	type=4	label=Alpha Map	tooltip=Packed alpha texture. R - unused, G - unused, B - alpha, A - unused.	vectorLabels=
+prop	MAT_DEFAULT_ALPHATEST	0	u_vColor	type=0	label=Color	tooltip=Paint color, multiplied over the diffuse map. White leaves the map as is.	vectorLabels=
+prop	MAT_DEFAULT_ALPHATEST	1	u_vThirdColor	type=0	label=Alpha Chanel	tooltip=The alpha channel value is responsible for the alpha parameter during rendering. This parameter is controlled only by the alpha channel value.	vectorLabels=
+prop	MAT_DEFAULT_ALPHATEST	2	u_sTexture	type=4	label=Diffuse Map	tooltip=Default diffuse/albedo texture.	vectorLabels=
+prop	MAT_DEFAULT_ALPHATEST	3	u_sPackedMap	type=4	label=Alpha Map	tooltip=Packed alpha texture. R - unused, G - unused, B - alpha, A - unused.	vectorLabels=
 prop	MAT_EMISSION	0	u_sTexture	type=4	label=Diffuse Map	tooltip=Default diffuse/albedo texture.	vectorLabels=
 prop	MAT_EMISSION	1	u_sTexture1	type=4	label=Emission Map	tooltip=Default emission texture.	vectorLabels=
 prop	MAT_EMISSION	2	u_sPackedMap	type=4	label=Surface Map	tooltip=Default surface packed parameters. R - roughness, G - metalness, B - ao, Alpha - unused.	vectorLabels=
@@ -160,7 +161,7 @@ defines	MAT_COLORMASK_ROUGHNESS_METALNESS	defs=BaseMaterialDefs	features=MATERIA
 defines	MAT_COLORMASK_ROUGHNESS_METALNESS_NORMAL	defs=BaseMaterialDefs	features=MATERIALFEATURE_COLORMASK,MATERIALFEATURE_METALNESS,MATERIALFEATURE_NORMAL,MATERIALFEATURE_ROUGHNESS	other=ContactShadow,Diffusion,DiffusionEnv,DirectionalShadow,FRAGMENT_NEED_NORMAL,FRAGMENT_NEED_REFLECT,FRAGMENT_NEED_TANGENT,FRAGMENT_NEED_VIEW,Merge,PunctualShadow,Reflection,ReflectionEnv,SCREEN_SPACE_REFLECTIONS_ALLOWED,VERTEX_NEED_NORMAL,VERTEX_NEED_TANGENT	libs=GhostShadingModel.hlsl,ShadingModels.hlsl,Shadow.hlsl
 defines	MAT_DEFAULT	defs=BaseMaterialDefs	features=	other=ContactShadow,Diffusion,DiffusionEnv,DirectionalShadow,FRAGMENT_NEED_NORMAL,GhostMerge,Merge,PunctualShadow,VERTEX_NEED_NORMAL	libs=GhostShadingModel.hlsl,ShadingModels.hlsl,Shadow.hlsl
 defines	MAT_DEFAULT_ALPHABLEND	defs=BaseMaterialDefs	features=MATERIALFEATURE_ALPHABLEND	other=Diffusion,DiffusionEnv,DirectionalShadow,FRAGMENT_NEED_NORMAL,GhostMerge,Merge,PunctualShadow,VERTEX_NEED_NORMAL	libs=GhostShadingModel.hlsl,ShadingModels.hlsl,Shadow.hlsl
-defines	MAT_DEFAULT_ALPHATEST	defs=BaseMaterialDefs	features=MATERIALFEATURE_ALPHATEST	other=ContactShadow,Diffusion,DiffusionEnv,DirectionalShadow,FRAGMENT_NEED_NORMAL,GhostMerge,Merge,PunctualShadow,VERTEX_NEED_NORMAL	libs=GhostShadingModel.hlsl,ShadingModels.hlsl,Shadow.hlsl
+defines	MAT_DEFAULT_ALPHATEST	defs=BaseMaterialDefs	features=MATERIALFEATURE_ALPHATEST,MATERIALFEATURE_DIFFUSE_TINT	other=ContactShadow,Diffusion,DiffusionEnv,DirectionalShadow,FRAGMENT_NEED_NORMAL,GhostMerge,Merge,PunctualShadow,VERTEX_NEED_NORMAL	libs=GhostShadingModel.hlsl,ShadingModels.hlsl,Shadow.hlsl
 defines	MAT_EMISSION	defs=BaseMaterialDefs	features=MATERIALFEATURE_AO,MATERIALFEATURE_EMISSION,MATERIALFEATURE_METALNESS,MATERIALFEATURE_NORMAL,MATERIALFEATURE_ROUGHNESS	other=ContactShadow,Diffusion,DiffusionEnv,DirectionalShadow,FRAGMENT_NEED_NORMAL,FRAGMENT_NEED_REFLECT,FRAGMENT_NEED_TANGENT,FRAGMENT_NEED_VIEW,Merge,PunctualShadow,Reflection,ReflectionEnv,SCREEN_SPACE_REFLECTIONS_ALLOWED,VERTEX_NEED_NORMAL,VERTEX_NEED_TANGENT	libs=GhostShadingModel.hlsl,ShadingModels.hlsl,Shadow.hlsl
 defines	MAT_FOLIAGE_ALPHATEST	defs=BaseMaterialDefs	features=MATERIALFEATURE_ALPHATEST,MATERIALFEATURE_AO,MATERIALFEATURE_FOLIAGE,MATERIALFEATURE_NORMAL,MATERIALFEATURE_ROUGHNESS	other=ContactShadow,Diffusion,DiffusionEnv,DiffusionFunc,DirectionalShadow,FRAGMENT_NEED_BACKSIDE_NORMALS,FRAGMENT_NEED_NORMAL,FRAGMENT_NEED_REFLECT,FRAGMENT_NEED_TANGENT,FRAGMENT_NEED_VIEW,GLOBAL_LIGHTING_SOFTER_NORMAL,IGNORE_WET_PROCESS,Merge,PunctualShadow,Reflection,ReflectionEnv,VERTEX_NEED_NORMAL,VERTEX_NEED_TANGENT	libs=GhostShadingModel.hlsl,ShadingModels.hlsl,Shadow.hlsl
 defines	MAT_FOLIAGE_SIMPLE_ALPHATEST	defs=BaseMaterialDefs	features=MATERIALFEATURE_ALPHATEST,MATERIALFEATURE_AO,MATERIALFEATURE_FOLIAGE	other=ContactShadow,Diffusion,DiffusionEnv,DiffusionFunc,DirectionalShadow,FRAGMENT_NEED_BACKSIDE_NORMALS,FRAGMENT_NEED_NORMAL,GLOBAL_LIGHTING_SOFTER_NORMAL,GhostMerge,IGNORE_WET_PROCESS,Merge,PunctualShadow,VERTEX_NEED_NORMAL	libs=GhostShadingModel.hlsl,ShadingModels.hlsl,Shadow.hlsl
@@ -202,7 +203,7 @@ decode	MAT_COLORMASK_ROUGHNESS_METALNESS	func=BaseMaterialFunc	hash=28ce2a3515a3
 decode	MAT_COLORMASK_ROUGHNESS_METALNESS_NORMAL	func=BaseMaterialFunc	hash=6d351be6cb92
 decode	MAT_DEFAULT	func=BaseMaterialFunc	hash=2bbff0fe734d
 decode	MAT_DEFAULT_ALPHABLEND	func=BaseMaterialFunc	hash=f7b4b0fe70f7
-decode	MAT_DEFAULT_ALPHATEST	func=BaseMaterialFunc	hash=994ec483c0f8
+decode	MAT_DEFAULT_ALPHATEST	func=BaseMaterialFunc	hash=7a71a46b3fa4
 decode	MAT_EMISSION	func=BaseMaterialFunc	hash=29ab28dc2384
 decode	MAT_FOLIAGE_ALPHATEST	func=BaseMaterialFunc	hash=0885199ed7d9
 decode	MAT_FOLIAGE_SIMPLE_ALPHATEST	func=BaseMaterialFunc	hash=9c7ead25cb89
