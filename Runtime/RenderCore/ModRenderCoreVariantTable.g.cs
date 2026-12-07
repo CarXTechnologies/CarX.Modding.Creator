@@ -12,7 +12,7 @@ namespace CarX.Modding.Creator.Runtime
 	/// <summary>rendercore mirror data for <see cref="ModRenderCoreVariants"/>.</summary>
 	internal static class ModRenderCoreVariantTable
 	{
-		public const string LockContentHash = "9c34f0dc7d1c";
+		public const string LockContentHash = "55b5185abee8";
 
 		public static ModRenderCoreVariant[] CreateVariants()
 		{
@@ -35,6 +35,8 @@ namespace CarX.Modding.Creator.Runtime
 					ModRenderCoreVertexColors.None, ModRenderCoreVertexStreams.Position | ModRenderCoreVertexStreams.Normal | ModRenderCoreVertexStreams.Uv0,
 					unavailableReason: null, revision: 1, new[]
 					{
+						Value("u_vColor", "Color", "Paint color, multiplied over the diffuse map. White leaves the map as is.", ModRenderCorePropertyType.Color, ModRenderCoreSource.None,
+							new Vector4(1, 1, 1, 1), vectorLabels: null),
 						Value("u_vThirdColor", "Alpha Chanel", "The alpha channel value is responsible for the alpha parameter during rendering. This parameter is controlled only by the alpha channel value.", ModRenderCorePropertyType.Color, ModRenderCoreSource.None,
 							new Vector4(1, 1, 1, 1), vectorLabels: null),
 						Texture("u_sTexture", "Diffuse Map", "Default diffuse/albedo texture.", ModRenderCoreSource.Diffuse, layer: 0),
