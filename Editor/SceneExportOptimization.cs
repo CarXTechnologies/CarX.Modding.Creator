@@ -30,7 +30,7 @@ namespace CarX.Modding.Creator.Editor
 		private sealed class Chunk
 		{
 			public Material material;
-			public int materialId;
+			public EntityId materialId;
 			public readonly SectorMeshGeometry.Builder geometry = new();
 		}
 
@@ -42,16 +42,16 @@ namespace CarX.Modding.Creator.Editor
 			public MeshRenderer renderer;
 			public IMarkerDataSource surface;
 			public readonly List<Chunk> chunks = new();
-			private readonly Dictionary<int, Chunk> m_open = new();
+			private readonly Dictionary<EntityId, Chunk> m_open = new();
 
 			public int TriangleCount => chunks.Sum(c => c.geometry.TriangleCount);
 
-			public int MaterialTriangles(int materialId)
+			public int MaterialTriangles(EntityId materialId)
 			{
 				return chunks.Where(c => c.materialId == materialId).Sum(c => c.geometry.TriangleCount);
 			}
 
-			public void Add(Material material, int materialId, SectorMeshGeometry.Vertex a, SectorMeshGeometry.Vertex b, SectorMeshGeometry.Vertex c, int maxTriangles)
+			public void Add(Material material, EntityId materialId, SectorMeshGeometry.Vertex a, SectorMeshGeometry.Vertex b, SectorMeshGeometry.Vertex c, int maxTriangles)
 			{
 				if (!m_open.TryGetValue(materialId, out Chunk chunk) || chunk.geometry.TriangleCount >= maxTriangles)
 				{
@@ -64,7 +64,7 @@ namespace CarX.Modding.Creator.Editor
 				chunk.geometry.Add(a, b, c);
 			}
 
-			public List<Chunk> Take(int materialId)
+			public List<Chunk> Take(EntityId materialId)
 			{
 				List<Chunk> taken = chunks.Where(c => c.materialId == materialId).ToList();
 				chunks.RemoveAll(c => c.materialId == materialId);
@@ -81,9 +81,9 @@ namespace CarX.Modding.Creator.Editor
 			public readonly List<(Mesh mesh, Material[] materials)> meshes = new();
 		}
 
-		private readonly HashSet<int> m_renderSources = new();
-		private readonly HashSet<int> m_colliderSources = new();
-		private readonly Dictionary<int, Mesh> m_generatedColliders = new();
+		private readonly HashSet<EntityId> m_renderSources = new();
+		private readonly HashSet<EntityId> m_colliderSources = new();
+		private readonly Dictionary<EntityId, Mesh> m_generatedColliders = new();
 		private readonly List<Mesh> m_meshes = new();
 		private readonly Dictionary<(string group, Vector3Int cell), Bucket> m_buckets = new();
 		private readonly List<Bucket> m_bucketOrder = new();
@@ -104,17 +104,17 @@ namespace CarX.Modding.Creator.Editor
 
 		public bool SuppressRenderer(GameObject go)
 		{
-			return m_renderSources.Contains(go.GetInstanceID());
+			return m_renderSources.Contains(go.GetEntityId());
 		}
 
 		public Mesh ColliderMesh(GameObject go, Mesh fallback)
 		{
-			if (m_generatedColliders.TryGetValue(go.GetInstanceID(), out Mesh mesh))
+			if (m_generatedColliders.TryGetValue(go.GetEntityId(), out Mesh mesh))
 			{
 				return mesh;
 			}
 
-			return m_colliderSources.Contains(go.GetInstanceID()) ? null : fallback;
+			return m_colliderSources.Contains(go.GetEntityId()) ? null : fallback;
 		}
 
 		public static bool IsEligible(Transform transform)
@@ -242,7 +242,7 @@ namespace CarX.Modding.Creator.Editor
 			}
 
 			AddMesh(c.sharedMesh, transform, null, c, settings, token);
-			m_colliderSources.Add(transform.gameObject.GetInstanceID());
+			m_colliderSources.Add(transform.gameObject.GetEntityId());
 			SourceColliders++;
 		}
 
@@ -271,7 +271,7 @@ namespace CarX.Modding.Creator.Editor
 			}
 
 			AddMesh(mesh, transform, renderer, null, settings, token);
-			m_renderSources.Add(transform.gameObject.GetInstanceID());
+			m_renderSources.Add(transform.gameObject.GetEntityId());
 			SourceRenderers++;
 		}
 
@@ -339,7 +339,7 @@ namespace CarX.Modding.Creator.Editor
 			Material[] materials = physics ? null : RenderCoreMaterialOverrides.Resolve(transform.gameObject, renderer.sharedMaterials);
 			// Material is not part of the render sector key: the cell's materials become submeshes of one mesh.
 			string compatibility = physics
-				? $"C:{transform.gameObject.layer}:{(collider.sharedMaterial != null ? collider.sharedMaterial.GetInstanceID() : 0)}:{collider.cookingOptions}"
+				? $"C:{transform.gameObject.layer}:{(collider.sharedMaterial != null ? collider.sharedMaterial.GetEntityId() : EntityId.None)}:{collider.cookingOptions}"
 				: $"R:{transform.gameObject.layer}:{renderer.shadowCastingMode}:{renderer.receiveShadows}:{renderer.renderingLayerMask}:{renderer.motionVectorGenerationMode}:{renderer.lightProbeUsage}:{renderer.reflectionProbeUsage}";
 
 			// Except layer vertex colors: the client does not repaint a LayerBlend mesh white, so in a shared mesh vertex color would tint the
@@ -351,18 +351,18 @@ namespace CarX.Modding.Creator.Editor
 
 			if (!s.mergeCompatibleMeshes)
 			{
-				compatibility += ":" + transform.GetInstanceID();
+				compatibility += ":" + transform.GetEntityId();
 			}
 
 			IMarkerDataSource surface = transform.GetComponents<Component>().OfType<IMarkerDataSource>().FirstOrDefault(m => m.MarkerHead == "Road");
-			compatibility += ":surface:" + (surface is Component component ? component.GetInstanceID() : 0);
+			compatibility += ":surface:" + (surface is Component component ? component.GetEntityId() : EntityId.None);
 			float size = physics ? s.colliderSectorSize : s.sectorSize;
 			int maxTriangles = physics ? s.colliderMaxTriangles : s.maxTriangles;
 
 			for (int sub = 0; sub < mesh.subMeshCount; sub++)
 			{
 				Material material = physics ? null : materials[sub];
-				int materialId = material != null ? material.GetInstanceID() : 0;
+				EntityId materialId = material != null ? material.GetEntityId() : EntityId.None;
 
 				void Emit(Vector3Int cell, SectorMeshGeometry.Vertex a, SectorMeshGeometry.Vertex b, SectorMeshGeometry.Vertex c)
 				{
@@ -408,7 +408,7 @@ namespace CarX.Modding.Creator.Editor
 			{
 				int maxTriangles = bucket.collider ? s.colliderMaxTriangles : s.maxTriangles;
 
-				foreach (int materialId in bucket.chunks.Select(c => c.materialId).Distinct().ToList())
+				foreach (EntityId materialId in bucket.chunks.Select(c => c.materialId).Distinct().ToList())
 				{
 					int count = bucket.MaterialTriangles(materialId);
 
@@ -558,7 +558,7 @@ namespace CarX.Modding.Creator.Editor
 			}
 
 			OutputBaseTriangles += SectorMeshGeometry.TriangleCount(mesh);
-			m_generatedColliders.Add(go.GetInstanceID(), mesh);
+			m_generatedColliders.Add(go.GetEntityId(), mesh);
 			OutputColliders++;
 		}
 
@@ -666,13 +666,13 @@ namespace CarX.Modding.Creator.Editor
 
 				List<RenderSector> sectors = ordered.GetRange(start, end - start);
 				var library = new List<Material>();
-				var seen = new HashSet<int>();
+				var seen = new HashSet<EntityId>();
 
 				foreach (RenderSector sector in sectors)
 				{
 					foreach (Material material in sector.meshes[0].materials)
 					{
-						if (seen.Add(material.GetInstanceID()))
+						if (seen.Add(material.GetEntityId()))
 						{
 							library.Add(material);
 						}
