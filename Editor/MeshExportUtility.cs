@@ -91,7 +91,7 @@ namespace CarX.Modding.Creator.Editor
 
 		/// <summary>
 		/// GUID + localFileId of the asset; for a Material marker proxy, the source material id with the override hash.
-		/// For an object without an asset, InstanceID (stable only within a session).
+		/// For an object without an asset, EntityId (stable only within a session).
 		/// </summary>
 		public static string GetStableObjectId(Object obj)
 		{
@@ -105,7 +105,7 @@ namespace CarX.Modding.Creator.Editor
 				return proxyId;
 			}
 
-			return TryGetAssetId(obj, out string assetId) ? assetId : obj.GetInstanceID().ToString(CultureInfo.InvariantCulture);
+			return TryGetAssetId(obj, out string assetId) ? assetId : obj.GetEntityId().ToString();
 		}
 
 		/// <summary>128-bit hash of a string in hex.</summary>
