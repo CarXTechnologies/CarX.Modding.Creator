@@ -23,6 +23,8 @@ namespace CarX.Modding.Creator.Runtime
 		public string version;
 		public List<StaticInstance> staticObjects;
 		public List<RigidbodyInstance> rigidbodies;
+		// Absent in older documents. An entry without samples is no motion (JsonUtility never writes null).
+		public List<RigidbodyMotionInstance> motions;
 
 		public StaticHierarchyMeta(string id, string version, List<StaticInstance> staticObjects)
 		{

@@ -44,6 +44,7 @@ namespace CarX.Modding.Creator.Editor
 			}
 			if (m_rigidbodyIds.Keys.Any(b => m_animationRoots.Any(a => b.transform != a && b.transform.IsChildOf(a))))
 				throw new InvalidOperationException("Put Rigidbody on the Animator root or above it; a baked animation cannot contain independent moving bodies.");
+			var motions = CollectRigidbodyMotions();
 			var animations = VertexAnimationBaker.Collect(m_roots, m_sceneName, version, IsGarbage, t =>
 			{
 				var body = t.GetComponentInParent<Rigidbody>();
@@ -60,7 +61,7 @@ namespace CarX.Modding.Creator.Editor
 			var staticInstances = CollectStaticInstances(unityPrefabInstances, editorPrefabInstances, modResults,
 				out var lodInstances, out var markerInstances);
 
-			modResults.Add(new StaticHierarchyMeta(m_sceneName, version, staticInstances) { rigidbodies = rigidbodies });
+			modResults.Add(new StaticHierarchyMeta(m_sceneName, version, staticInstances) { rigidbodies = rigidbodies, motions = motions });
 			modResults.Add(new PrefabHierarchyMeta(m_sceneName, version, prefabInstances));
 			modResults.Add(new LodHierarchyMeta(m_sceneName, version, lodInstances));
 			modResults.Add(new GameMarkerMeta(m_sceneName, version, markerInstances));
@@ -585,6 +586,24 @@ namespace CarX.Modding.Creator.Editor
 			var worldRotation = parent.rotation * localRotation;
 			var worldScale = Vector3.Scale(parent.scale, localScale);
 			return new LToWorld(worldPosition, worldRotation, worldScale);
+		}
+
+		private List<RigidbodyMotionInstance> CollectRigidbodyMotions()
+		{
+			var motions = new List<RigidbodyMotionInstance>();
+			foreach (var pair in m_rigidbodyIds.OrderBy(pair => pair.Value))
+			{
+				var body = pair.Key;
+				var settings = RigidbodyMotionBaker.FindSettings(body, IsGarbage);
+				if (settings == null) continue;
+				// The body pose is sampled in its parent's space: a parent that moves itself would carry it off its path.
+				// A body inside a baked animation was rejected above; a body on the Animator root may move.
+				var parent = body.transform.parent;
+				if (parent != null && parent.GetComponentInParent<Rigidbody>() != null)
+					throw new InvalidOperationException($"Motion marker on '{body.name}': a moving Rigidbody cannot be inside another Rigidbody.");
+				motions.Add(RigidbodyMotionBaker.Bake(body, settings, pair.Value));
+			}
+			return motions;
 		}
 	}
 }
