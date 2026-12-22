@@ -44,6 +44,7 @@ namespace CarX.Modding.Creator.Editor
 			}
 			if (m_rigidbodyIds.Keys.Any(b => m_animationRoots.Any(a => b.transform != a && b.transform.IsChildOf(a))))
 				throw new InvalidOperationException("Put Rigidbody on the Animator root or above it; a baked animation cannot contain independent moving bodies.");
+			List<RigidbodyMotionInstance> motions = CollectRigidbodyMotions(bodies);
 			var animations = VertexAnimationBaker.Collect(m_roots, m_sceneName, version, IsGarbage, t =>
 			{
 				var body = t.GetComponentInParent<Rigidbody>();
@@ -60,7 +61,7 @@ namespace CarX.Modding.Creator.Editor
 			var staticInstances = CollectStaticInstances(unityPrefabInstances, editorPrefabInstances, modResults,
 				out var lodInstances, out var markerInstances);
 
-			modResults.Add(new StaticHierarchyMeta(m_sceneName, version, staticInstances) { rigidbodies = rigidbodies });
+			modResults.Add(new StaticHierarchyMeta(m_sceneName, version, staticInstances) { rigidbodies = rigidbodies, motions = motions });
 			modResults.Add(new PrefabHierarchyMeta(m_sceneName, version, prefabInstances));
 			modResults.Add(new LodHierarchyMeta(m_sceneName, version, lodInstances));
 			modResults.Add(new GameMarkerMeta(m_sceneName, version, markerInstances));
@@ -585,6 +586,45 @@ namespace CarX.Modding.Creator.Editor
 			var worldRotation = parent.rotation * localRotation;
 			var worldScale = Vector3.Scale(parent.scale, localScale);
 			return new LToWorld(worldPosition, worldRotation, worldScale);
+		}
+
+		// In the order of the bodies, which is the order of their ids
+		private List<RigidbodyMotionInstance> CollectRigidbodyMotions(IEnumerable<Rigidbody> bodies)
+		{
+			var motions = new List<RigidbodyMotionInstance>();
+			int totalSamples = 0;
+			foreach (Rigidbody body in bodies)
+			{
+				RigidbodyMotionMarkerSettings settings = RigidbodyMotionBaker.FindSettings(body, IsGarbage);
+				if (settings == null)
+				{
+					continue;
+				}
+
+				if (!m_rigidbodyIds.TryGetValue(body, out int rigidbodyId))
+				{
+					throw new InvalidOperationException($"Motion marker on '{body.name}': the Rigidbody has no enabled supported colliders, so it is not exported and cannot move.");
+				}
+
+				// The body pose is sampled in its parent's space: a parent that moves itself would carry it off its path.
+				// A body inside a baked animation was rejected above; a body on the Animator root may move.
+				Transform parent = body.transform.parent;
+				if (parent != null && parent.GetComponentInParent<Rigidbody>() != null)
+				{
+					throw new InvalidOperationException($"Motion marker on '{body.name}': a moving Rigidbody cannot be inside another Rigidbody.");
+				}
+
+				RigidbodyMotionInstance motion = RigidbodyMotionBaker.Bake(body, settings, rigidbodyId);
+				totalSamples += motion.positions.Length;
+				if (totalSamples > RigidbodyMotionInstance.MaxTotalSampleCount)
+				{
+					throw new InvalidOperationException($"Motion markers have more than {RigidbodyMotionInstance.MaxTotalSampleCount} samples together. Lower Samples Per Second or shorten the clips.");
+				}
+
+				motions.Add(motion);
+			}
+
+			return motions;
 		}
 	}
 }
