@@ -18,9 +18,15 @@ namespace CarX.Modding.Creator.Runtime
 	public sealed class RigidbodyMotionInstance
 	{
 		public const int MinSampleCount = 2;
-		public const int MaxSampleCount = 72000;
+		// MaxDuration at the highest bake rate, 120 samples per second, and the last sample of the cycle.
+		public const int MaxSampleCount = 72001;
+		/// <summary>Samples of all motions of one map; 28 bytes each in memory. The client rejects a map with more.</summary>
+		public const int MaxTotalSampleCount = 1000000;
 		public const float MaxDuration = 600f;
 		public const float MaxSpeed = 100f;
+		// Largest difference between the first and the last pose of a clip that loops without a jump: meters and degrees.
+		public const float LoopPositionTolerance = 0.01f;
+		public const float LoopAngleTolerance = 0.5f;
 
 		// One-based index into StaticHierarchyMeta.rigidbodies.
 		public int rigidbodyId;
@@ -34,8 +40,9 @@ namespace CarX.Modding.Creator.Runtime
 		public Vector3[] positions;
 		public Quaternion[] rotations;
 
-		/// <summary>JsonUtility turns an absent motion into an empty one, so an empty entry means no motion.</summary>
-		public bool HasSamples => positions != null && positions.Length > 0;
+		/// <summary>The last pose matches the first one: the cycle restarts without a jump.</summary>
+		public bool isLoopClosed => Vector3.Distance(positions[0], positions[^1]) <= LoopPositionTolerance &&
+			Quaternion.Angle(rotations[0], rotations[^1]) <= LoopAngleTolerance;
 
 		/// <summary>Clip time of the cycle at <paramref name="seconds"/> of the shared clock.</summary>
 		public static double GetClipTime(double seconds, float duration, float speed, float phase)
@@ -100,18 +107,5 @@ namespace CarX.Modding.Creator.Runtime
 				}
 			}
 		}
-	}
-
-	/// <summary>Settings of the Motion marker: the clip that moves the Rigidbody on the marker's object.</summary>
-	[Serializable]
-	public sealed class RigidbodyMotionMarkerSettings
-	{
-		public const string MarkerHead = "Motion";
-
-		// Animates the marker object's own Transform (position and rotation, empty path); other curves are ignored.
-		public AnimationClip clip;
-		[Range(10, 120)] public int samplesPerSecond = 60;
-		[Min(0.01f)] public float speed = 1;
-		[Range(0, 1)] public float phase;
 	}
 }

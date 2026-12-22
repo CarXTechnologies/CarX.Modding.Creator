@@ -44,7 +44,7 @@ namespace CarX.Modding.Creator.Editor
 			}
 			if (m_rigidbodyIds.Keys.Any(b => m_animationRoots.Any(a => b.transform != a && b.transform.IsChildOf(a))))
 				throw new InvalidOperationException("Put Rigidbody on the Animator root or above it; a baked animation cannot contain independent moving bodies.");
-			var motions = CollectRigidbodyMotions();
+			List<RigidbodyMotionInstance> motions = CollectRigidbodyMotions(bodies);
 			var animations = VertexAnimationBaker.Collect(m_roots, m_sceneName, version, IsGarbage, t =>
 			{
 				var body = t.GetComponentInParent<Rigidbody>();
@@ -588,21 +588,42 @@ namespace CarX.Modding.Creator.Editor
 			return new LToWorld(worldPosition, worldRotation, worldScale);
 		}
 
-		private List<RigidbodyMotionInstance> CollectRigidbodyMotions()
+		// In the order of the bodies, which is the order of their ids
+		private List<RigidbodyMotionInstance> CollectRigidbodyMotions(IEnumerable<Rigidbody> bodies)
 		{
 			var motions = new List<RigidbodyMotionInstance>();
-			foreach (var pair in m_rigidbodyIds.OrderBy(pair => pair.Value))
+			int totalSamples = 0;
+			foreach (Rigidbody body in bodies)
 			{
-				var body = pair.Key;
-				var settings = RigidbodyMotionBaker.FindSettings(body, IsGarbage);
-				if (settings == null) continue;
+				RigidbodyMotionMarkerSettings settings = RigidbodyMotionBaker.FindSettings(body, IsGarbage);
+				if (settings == null)
+				{
+					continue;
+				}
+
+				if (!m_rigidbodyIds.TryGetValue(body, out int rigidbodyId))
+				{
+					throw new InvalidOperationException($"Motion marker on '{body.name}': the Rigidbody has no enabled supported colliders, so it is not exported and cannot move.");
+				}
+
 				// The body pose is sampled in its parent's space: a parent that moves itself would carry it off its path.
 				// A body inside a baked animation was rejected above; a body on the Animator root may move.
-				var parent = body.transform.parent;
+				Transform parent = body.transform.parent;
 				if (parent != null && parent.GetComponentInParent<Rigidbody>() != null)
+				{
 					throw new InvalidOperationException($"Motion marker on '{body.name}': a moving Rigidbody cannot be inside another Rigidbody.");
-				motions.Add(RigidbodyMotionBaker.Bake(body, settings, pair.Value));
+				}
+
+				RigidbodyMotionInstance motion = RigidbodyMotionBaker.Bake(body, settings, rigidbodyId);
+				totalSamples += motion.positions.Length;
+				if (totalSamples > RigidbodyMotionInstance.MaxTotalSampleCount)
+				{
+					throw new InvalidOperationException($"Motion markers have more than {RigidbodyMotionInstance.MaxTotalSampleCount} samples together. Lower Samples Per Second or shorten the clips.");
+				}
+
+				motions.Add(motion);
 			}
+
 			return motions;
 		}
 	}

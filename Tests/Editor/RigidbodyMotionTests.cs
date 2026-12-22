@@ -16,9 +16,12 @@ namespace CarX.Modding.Creator.Tests
 		[TearDown]
 		public void TearDown()
 		{
-			foreach (var obj in m_created)
+			foreach (Object obj in m_created)
 			{
-				if (obj != null) Object.DestroyImmediate(obj);
+				if (obj != null)
+				{
+					Object.DestroyImmediate(obj);
+				}
 			}
 
 			m_created.Clear();
@@ -27,12 +30,12 @@ namespace CarX.Modding.Creator.Tests
 		[Test]
 		public void HierarchyWithMotionRoundTripsThroughBinary()
 		{
-			var source = CreateHierarchy(CreateMotion());
+			StaticHierarchyMeta source = CreateHierarchy(CreateMotion());
 
-			var result = BinaryModData.Read<StaticHierarchyMeta>(BinaryModData.Write(source));
+			StaticHierarchyMeta result = BinaryModData.Read<StaticHierarchyMeta>(BinaryModData.Write(source));
 
 			Assert.AreEqual(1, result.motions.Count);
-			var motion = result.motions[0];
+			RigidbodyMotionInstance motion = result.motions[0];
 			Assert.AreEqual(1, motion.rigidbodyId);
 			Assert.AreEqual(2f, motion.duration);
 			Assert.AreEqual(0.5f, motion.speed);
@@ -44,9 +47,9 @@ namespace CarX.Modding.Creator.Tests
 		[Test]
 		public void OlderClientSkipsMotionAndKeepsBodies()
 		{
-			var source = CreateHierarchy(CreateMotion());
+			StaticHierarchyMeta source = CreateHierarchy(CreateMotion());
 
-			var result = BinaryModData.Read<SchemaOld.StaticHierarchyMeta>(BinaryModData.Write(source));
+			SchemaOld.StaticHierarchyMeta result = BinaryModData.Read<SchemaOld.StaticHierarchyMeta>(BinaryModData.Write(source));
 
 			Assert.AreEqual(1, result.rigidbodies.Count);
 			Assert.AreEqual("press", result.rigidbodies[0].name);
@@ -59,12 +62,12 @@ namespace CarX.Modding.Creator.Tests
 
 			foreach (byte[] bytes in new[] { BinaryModData.Write(older), LegacyBinaryModDataWriter.Write(older) })
 			{
-				var result = BinaryModData.Read<StaticHierarchyMeta>(bytes);
-				Assert.IsTrue(result.motions == null || result.motions.All(m => !m.HasSamples));
+				StaticHierarchyMeta result = BinaryModData.Read<StaticHierarchyMeta>(bytes);
+				Assert.IsTrue(result.motions == null || result.motions.Count == 0);
 			}
 
-			var json = JsonUtility.FromJson<StaticHierarchyMeta>(JsonUtility.ToJson(older));
-			Assert.IsTrue(json.motions == null || json.motions.All(m => !m.HasSamples));
+			StaticHierarchyMeta json = JsonUtility.FromJson<StaticHierarchyMeta>(JsonUtility.ToJson(older));
+			Assert.IsTrue(json.motions == null || json.motions.Count == 0);
 		}
 
 		[Test]
@@ -89,10 +92,10 @@ namespace CarX.Modding.Creator.Tests
 		[Test]
 		public void EvaluateInterpolatesBetweenSamples()
 		{
-			var motion = CreateMotion();
+			RigidbodyMotionInstance motion = CreateMotion();
 
 			// Five samples over 2 s: 0.25 s is halfway between the first two.
-			RigidbodyMotionInstance.Evaluate(motion.positions, motion.rotations, motion.duration, 0.25, out var position, out var rotation);
+			RigidbodyMotionInstance.Evaluate(motion.positions, motion.rotations, motion.duration, 0.25, out Vector3 position, out Quaternion rotation);
 			Assert.That(Vector3.Distance(new Vector3(0, 0.5f, 0), position), Is.LessThan(1e-5f));
 			Assert.That(Quaternion.Angle(Quaternion.Euler(0, 45, 0), rotation), Is.LessThan(0.01f));
 
@@ -104,10 +107,10 @@ namespace CarX.Modding.Creator.Tests
 		public void EvaluateTakesShortestRotation()
 		{
 			var positions = new[] { Vector3.zero, Vector3.zero };
-			var q = Quaternion.Euler(0, 10, 0);
+			Quaternion q = Quaternion.Euler(0, 10, 0);
 			var rotations = new[] { q, new Quaternion(-q.x, -q.y, -q.z, -q.w) };
 
-			RigidbodyMotionInstance.Evaluate(positions, rotations, 1, 0.5, out _, out var rotation);
+			RigidbodyMotionInstance.Evaluate(positions, rotations, 1, 0.5, out _, out Quaternion rotation);
 
 			Assert.That(Quaternion.Angle(q, rotation), Is.LessThan(0.01f));
 		}
@@ -117,30 +120,30 @@ namespace CarX.Modding.Creator.Tests
 		{
 			CreateMotion().Validate(1);
 			Assert.Throws<InvalidDataException>(() => CreateMotion().Validate(0));
-			Assert.Throws<InvalidDataException>(() => { var m = CreateMotion(); m.speed = 0; m.Validate(1); });
-			Assert.Throws<InvalidDataException>(() => { var m = CreateMotion(); m.phase = 1.5f; m.Validate(1); });
-			Assert.Throws<InvalidDataException>(() => { var m = CreateMotion(); m.duration = float.NaN; m.Validate(1); });
-			Assert.Throws<InvalidDataException>(() => { var m = CreateMotion(); m.rotations = m.rotations.Take(2).ToArray(); m.Validate(1); });
-			Assert.Throws<InvalidDataException>(() => { var m = CreateMotion(); m.positions[1].x = float.PositiveInfinity; m.Validate(1); });
-			Assert.Throws<InvalidDataException>(() => { var m = CreateMotion(); m.rotations[1] = new Quaternion(1, 1, 0, 0); m.Validate(1); });
+			Assert.Throws<InvalidDataException>(() => { RigidbodyMotionInstance m = CreateMotion(); m.speed = 0; m.Validate(1); });
+			Assert.Throws<InvalidDataException>(() => { RigidbodyMotionInstance m = CreateMotion(); m.phase = 1.5f; m.Validate(1); });
+			Assert.Throws<InvalidDataException>(() => { RigidbodyMotionInstance m = CreateMotion(); m.duration = float.NaN; m.Validate(1); });
+			Assert.Throws<InvalidDataException>(() => { RigidbodyMotionInstance m = CreateMotion(); m.rotations = m.rotations.Take(2).ToArray(); m.Validate(1); });
+			Assert.Throws<InvalidDataException>(() => { RigidbodyMotionInstance m = CreateMotion(); m.positions[1].x = float.PositiveInfinity; m.Validate(1); });
+			Assert.Throws<InvalidDataException>(() => { RigidbodyMotionInstance m = CreateMotion(); m.rotations[1] = new Quaternion(1, 1, 0, 0); m.Validate(1); });
 		}
 
 		[Test]
 		public void BakeSamplesRootCurvesInWorldSpaceWithoutTouchingScene()
 		{
-			var parent = Track(new GameObject("Parent")).transform;
+			Transform parent = Track(new GameObject("Parent")).transform;
 			parent.SetPositionAndRotation(new Vector3(10, 0, 0), Quaternion.Euler(0, 90, 0));
-			var target = Track(new GameObject("Press"));
+			GameObject target = Track(new GameObject("Press"));
 			target.transform.SetParent(parent, false);
 			target.transform.localPosition = new Vector3(0, 4, 0);
-			var body = target.AddComponent<Rigidbody>();
+			Rigidbody body = target.AddComponent<Rigidbody>();
 
-			var clip = Track(new AnimationClip());
+			AnimationClip clip = Track(new AnimationClip());
 			AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("", typeof(Transform), "m_LocalPosition.y"), AnimationCurve.Linear(0, 4, 1, 2));
 			AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("", typeof(Transform), "m_LocalPosition.z"), AnimationCurve.Linear(0, 0, 1, 1));
 			var settings = new RigidbodyMotionMarkerSettings { clip = clip, samplesPerSecond = 10, speed = 0.7f, phase = 0.1f };
 
-			var motion = RigidbodyMotionBaker.Bake(body, settings, 3);
+			RigidbodyMotionInstance motion = RigidbodyMotionBaker.Bake(body, settings, 3);
 
 			Assert.AreEqual(3, motion.rigidbodyId);
 			Assert.AreEqual(1f, motion.duration, 1e-6f);
@@ -157,10 +160,24 @@ namespace CarX.Modding.Creator.Tests
 		}
 
 		[Test]
+		public void LoopIsClosedWhenLastPoseMatchesFirst()
+		{
+			RigidbodyMotionInstance motion = CreateMotion();
+			Assert.IsTrue(motion.isLoopClosed);
+
+			motion.positions[^1] = new Vector3(0, 0.1f, 0);
+			Assert.IsFalse(motion.isLoopClosed);
+
+			motion = CreateMotion();
+			motion.rotations[^1] = Quaternion.Euler(0, 5, 0);
+			Assert.IsFalse(motion.isLoopClosed);
+		}
+
+		[Test]
 		public void BakeRejectsClipWithoutRootPose()
 		{
-			var body = Track(new GameObject("Body")).AddComponent<Rigidbody>();
-			var clip = Track(new AnimationClip());
+			Rigidbody body = Track(new GameObject("Body")).AddComponent<Rigidbody>();
+			AnimationClip clip = Track(new AnimationClip());
 			AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve("Child", typeof(Transform), "m_LocalPosition.y"), AnimationCurve.Linear(0, 0, 1, 1));
 
 			Assert.Throws<System.InvalidOperationException>(() => RigidbodyMotionBaker.Bake(body, new RigidbodyMotionMarkerSettings { clip = clip }, 1));
@@ -170,8 +187,8 @@ namespace CarX.Modding.Creator.Tests
 		[Test]
 		public void BakeRejectsSpeedTheClientRejects()
 		{
-			var body = Track(new GameObject("Body")).AddComponent<Rigidbody>();
-			var clip = Track(new AnimationClip());
+			Rigidbody body = Track(new GameObject("Body")).AddComponent<Rigidbody>();
+			AnimationClip clip = Track(new AnimationClip());
 			AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(string.Empty, typeof(Transform), "m_LocalPosition.y"), AnimationCurve.Linear(0, 0, 1, 1));
 
 			foreach (float speed in new[] { 0f, -1f, RigidbodyMotionInstance.MaxSpeed + 1, float.NaN })
@@ -180,6 +197,19 @@ namespace CarX.Modding.Creator.Tests
 			}
 
 			RigidbodyMotionInstance motion = RigidbodyMotionBaker.Bake(body, new RigidbodyMotionMarkerSettings { clip = clip, speed = RigidbodyMotionInstance.MaxSpeed }, 1);
+			Assert.DoesNotThrow(() => motion.Validate(1));
+		}
+
+		[Test]
+		public void BakeAcceptsLongestClipAtHighestRate()
+		{
+			Rigidbody body = Track(new GameObject("Body")).AddComponent<Rigidbody>();
+			AnimationClip clip = Track(new AnimationClip());
+			AnimationUtility.SetEditorCurve(clip, EditorCurveBinding.FloatCurve(string.Empty, typeof(Transform), "m_LocalPosition.y"), AnimationCurve.Linear(0, 0, RigidbodyMotionInstance.MaxDuration, 1));
+
+			RigidbodyMotionInstance motion = RigidbodyMotionBaker.Bake(body, new RigidbodyMotionMarkerSettings { clip = clip, samplesPerSecond = 120 }, 1);
+
+			Assert.AreEqual(RigidbodyMotionInstance.MaxSampleCount, motion.positions.Length);
 			Assert.DoesNotThrow(() => motion.Validate(1));
 		}
 

@@ -20,7 +20,7 @@ namespace CarX.Modding.Creator.Editor
 				return null;
 			}
 
-			foreach (var component in target.GetComponents<MonoBehaviour>())
+			foreach (MonoBehaviour component in target.GetComponents<MonoBehaviour>())
 			{
 				if (component is IMarkerDataSource marker && component.enabled &&
 					marker.MarkerHead == RigidbodyMotionMarkerSettings.MarkerHead &&
@@ -49,7 +49,7 @@ namespace CarX.Modding.Creator.Editor
 
 		public static RigidbodyMotionInstance Bake(Rigidbody body, RigidbodyMotionMarkerSettings settings, int rigidbodyId)
 		{
-			var clip = settings?.clip;
+			AnimationClip clip = settings?.clip;
 			if (clip == null)
 			{
 				throw new InvalidOperationException($"Motion marker on '{body.name}' has no animation clip.");
@@ -95,11 +95,11 @@ namespace CarX.Modding.Creator.Editor
 
 			// The clip is sampled on a bare stand-in with the body's parent and local pose, so the scene is not touched and
 			// only the root Transform curves bind. The parent does not move (validation), so its pose converts to world space.
-			var source = body.transform;
+			Transform source = body.transform;
 			var proxy = new GameObject("Motion bake") { hideFlags = HideFlags.HideAndDontSave };
 			try
 			{
-				var transform = proxy.transform;
+				Transform transform = proxy.transform;
 				transform.SetParent(source.parent, false);
 				transform.SetLocalPositionAndRotation(source.localPosition, source.localRotation);
 				transform.localScale = source.localScale;
