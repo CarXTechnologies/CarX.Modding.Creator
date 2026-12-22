@@ -27,6 +27,7 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 		public const string AlphaTest = RenderCoreLock.AlphaTestFeature;
 		public const string AmbientOcclusion = "MATERIALFEATURE_AO";
 		public const string ColorMask = "MATERIALFEATURE_COLORMASK";
+		public const string DiffuseTint = "MATERIALFEATURE_DIFFUSE_TINT";
 		public const string Emission = "MATERIALFEATURE_EMISSION";
 		public const string Foliage = "MATERIALFEATURE_FOLIAGE";
 		public const string Metalness = "MATERIALFEATURE_METALNESS";
@@ -42,11 +43,13 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 
 		/// <summary>
 		/// Features whose meaning the rules know (layout, slots, vertex colors). WINDOW and ROAD_SIGN_EMISSION do not change the layout, only
-		/// the global emission brightness. Others (VERTEXCOLOR, UVANIM, TILING, MINIMAP, …) in an offered variant give RCM042.
+		/// the global emission brightness. DIFFUSE_TINT multiplies albedo by u_vColor.rgb (a None slot, white by default): no packed map channels,
+		/// slots or vertex colors. Others (VERTEXCOLOR, UVANIM, TILING, MINIMAP, …) in an offered variant give RCM042.
 		/// </summary>
 		public static IReadOnlyList<string> KnownFeatures { get; } = new[]
 		{
-			AlphaBlend, AlphaTest, AmbientOcclusion, ColorMask, Emission, Foliage, Metalness, Normal, RoadSignEmission, Roughness, Window
+			AlphaBlend, AlphaTest, AmbientOcclusion, ColorMask, DiffuseTint, Emission, Foliage, Metalness, Normal, RoadSignEmission, Roughness,
+			Window
 		};
 
 		private static readonly IReadOnlyList<MirrorChannel> s_layeredChannels = new[]
