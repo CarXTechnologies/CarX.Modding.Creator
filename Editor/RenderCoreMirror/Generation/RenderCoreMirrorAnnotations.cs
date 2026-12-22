@@ -47,8 +47,11 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 				unavailableReason: null),
 			Variant("MAT_DEFAULT_ALPHABLEND", revision: 1, layoutKey: "Base ALPHABLEND", reviewedDecodeHash: "f7b4b0fe70f7", MirrorVertexColors.None,
 				Ch(MirrorChannel.Zero, MirrorChannel.Zero, MirrorChannel.Alpha, MirrorChannel.Zero), unavailableReason: null),
-			Variant("MAT_DEFAULT_ALPHATEST", revision: 1, layoutKey: "Base ALPHATEST depth:generic shadow:generic", reviewedDecodeHash: "994ec483c0f8",
-				MirrorVertexColors.None, Ch(MirrorChannel.Zero, MirrorChannel.Zero, MirrorChannel.Alpha, MirrorChannel.Zero), unavailableReason: null),
+			// DIFFUSE_TINT (rendercore 2209547a1): albedo *= u_vColor.rgb. Revision 1 stays: the contract (textures, channels, vertex colors) is the
+			// same, and documents without u_vColor keep the white value of the client template, i.e. no tint.
+			Variant("MAT_DEFAULT_ALPHATEST", revision: 1, layoutKey: "Base ALPHATEST DIFFUSE_TINT depth:generic shadow:generic",
+				reviewedDecodeHash: "7a71a46b3fa4", MirrorVertexColors.None,
+				Ch(MirrorChannel.Zero, MirrorChannel.Zero, MirrorChannel.Alpha, MirrorChannel.Zero), unavailableReason: null),
 			Variant("MAT_ROUGHNESS", revision: 1, layoutKey: "Base AO ROUGHNESS", reviewedDecodeHash: "ae8f407f8c00", MirrorVertexColors.None,
 				Ch(MirrorChannel.Roughness, MirrorChannel.Zero, MirrorChannel.AmbientOcclusion, MirrorChannel.Zero), unavailableReason: null),
 
