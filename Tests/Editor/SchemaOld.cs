@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 // Test DTOs must live in the format namespace: BinaryModData reads only its types.
 namespace CarX.Modding.Creator.Runtime
@@ -29,6 +30,16 @@ namespace CarX.Modding.Creator.Runtime
 			public string madeIn;
 			public string url;
 			public string[] authors;
+		}
+
+		/// <summary>StaticHierarchyMeta before Rigidbody motion (DR3C-7523).</summary>
+		[Serializable]
+		public sealed class StaticHierarchyMeta
+		{
+			public string id;
+			public string version;
+			public List<StaticInstance> staticObjects;
+			public List<RigidbodyInstance> rigidbodies;
 		}
 	}
 }
