@@ -123,10 +123,10 @@ namespace CarX.Modding.Creator.Editor
 			return lightInstances;
 		}
 
-		private Dictionary<int, UnityPrefabInstance> CollectUnityPrefabInstances(string version)
+		private Dictionary<EntityId, UnityPrefabInstance> CollectUnityPrefabInstances(string version)
 		{
-			var unityPrefabInstances = new Dictionary<int, UnityPrefabInstance>();
-			var consumedByLodGroup = new HashSet<int>();
+			var unityPrefabInstances = new Dictionary<EntityId, UnityPrefabInstance>();
+			var consumedByLodGroup = new HashSet<EntityId>();
 
 			foreach (var lodGroup in m_roots.GetComponentsInChildren<LODGroup>(true))
 			{
@@ -164,7 +164,7 @@ namespace CarX.Modding.Creator.Editor
 							continue;
 						}
 
-						consumedByLodGroup.Add(renderer.gameObject.GetInstanceID());
+						consumedByLodGroup.Add(renderer.gameObject.GetEntityId());
 					}
 				}
 
@@ -183,7 +183,7 @@ namespace CarX.Modding.Creator.Editor
 					}
 				}
 
-				if (!consumedByLodGroup.Contains(lodGroup.gameObject.GetInstanceID()))
+				if (!consumedByLodGroup.Contains(lodGroup.gameObject.GetEntityId()))
 				{
 					var ownInfo = CollectLodInfo(lodGroup.gameObject, lodGroup.transform);
 					if (ownInfo.HasContent)
@@ -199,7 +199,7 @@ namespace CarX.Modding.Creator.Editor
 
 				// Даже один LOD хранит расстояние перехода в Culled.
 				prefab.HasLODGroup = true;
-				unityPrefabInstances[lodGroup.gameObject.GetInstanceID()] = prefab;
+				unityPrefabInstances[lodGroup.gameObject.GetEntityId()] = prefab;
 			}
 
 			m_roots.HierarchyIterateAllComponents(m_tagGarbage, null, (o, component) =>
@@ -209,7 +209,7 @@ namespace CarX.Modding.Creator.Editor
 					return;
 				}
 
-				var id = o.GetInstanceID();
+				var id = o.GetEntityId();
 				if (consumedByLodGroup.Contains(id))
 				{
 					return;
@@ -411,7 +411,7 @@ namespace CarX.Modding.Creator.Editor
 		}
 
 		private static void PopulatePrefabInstances(ModResults modResults,
-			IEnumerable<KeyValuePair<int, UnityPrefabInstance>> unityPrefabInstances,
+			IEnumerable<KeyValuePair<EntityId, UnityPrefabInstance>> unityPrefabInstances,
 			IDictionary<PrefabInstance, int> editorPrefabInstances, ICollection<PrefabInstance> prefabInstances)
 		{
 			foreach (var unityPrefabInstance in unityPrefabInstances.Select(p => p.Value))
@@ -448,7 +448,7 @@ namespace CarX.Modding.Creator.Editor
 		}
 
 		private List<StaticInstance> CollectStaticInstances(
-			IReadOnlyDictionary<int, UnityPrefabInstance> unityPrefabInstances,
+			IReadOnlyDictionary<EntityId, UnityPrefabInstance> unityPrefabInstances,
 			IReadOnlyDictionary<PrefabInstance, int> editorPrefabInstances, ModResults modResults,
 			out List<LodInstance> lodInstances, out List<MarkerInstance> markerInstances)
 		{
@@ -456,7 +456,7 @@ namespace CarX.Modding.Creator.Editor
 			var lods = new List<LodInstance>();
 			var markers = new List<MarkerInstance>();
 
-			var objectToStaticIndex = new Dictionary<int, int>();
+			var objectToStaticIndex = new Dictionary<EntityId, int>();
 
 			m_roots.HierarchyIterateAllComponents(m_tagGarbage, null, (o, component) =>
 			{
@@ -467,7 +467,7 @@ namespace CarX.Modding.Creator.Editor
 
 				var body = transform.GetComponentInParent<Rigidbody>();
 				int bodyId = body != null && m_rigidbodyIds.TryGetValue(body, out var foundBodyId) ? foundBodyId : 0;
-				var instanceId = o.GetInstanceID();
+				var instanceId = o.GetEntityId();
 				if (!unityPrefabInstances.TryGetValue(instanceId, out var unityPrefabInstance))
 				{
 					return;
@@ -537,7 +537,7 @@ namespace CarX.Modding.Creator.Editor
 					return;
 				}
 
-				var instanceId = o.GetInstanceID();
+				var instanceId = o.GetEntityId();
 				if (!objectToStaticIndex.TryGetValue(instanceId, out var staticInstanceId))
 				{
 					var transform = o.transform;
