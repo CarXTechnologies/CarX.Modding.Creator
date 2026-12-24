@@ -8,6 +8,7 @@ using Modio;
 using Modio.Mods;
 using Modio.Mods.Builder;
 using Modio.Users;
+using UnityEngine;
 
 namespace CarX.Modding.Creator.Publishing.ModIo
 {
@@ -15,14 +16,21 @@ namespace CarX.Modding.Creator.Publishing.ModIo
 	[ModPublisher(ModIoConfig.VendorId, "mod.io", order: 1)]
 	public sealed class ModIoPublisher : IModPublisher
 	{
-		private readonly ModPublisherContext m_context;
+		/// <summary>
+		/// error_ref of a refusal by the rules the game owner set up on mod.io (RULES_BASED_MODERATION_FAILURE).
+		/// The plugin's ErrorCode has no name for it.
+		/// </summary>
+		private const long RuleRefusalErrorRef = 29200;
 
 		private ModIoConfig m_config;
 		private ModIoAuthProvider m_auth;
 
+		/// <param name="context">
+		/// Unused: every publisher is constructed with it, but the content tags in it are not registered on mod.io, which
+		/// has its own list, see <see cref="ModIoConfig.Tags"/>.
+		/// </param>
 		public ModIoPublisher(ModPublisherContext context)
 		{
-			m_context = context ?? throw new ArgumentNullException(nameof(context));
 		}
 
 		public string VendorId => ModIoConfig.VendorId;
@@ -131,7 +139,9 @@ namespace CarX.Modding.Creator.Publishing.ModIo
 			// which other listeners may act on.
 			foreach (var mod in user.ModRepository.GetCreatedMods().ToList())
 			{
-				if (mod == null || !MatchesContentTags(mod))
+				// Not filtered by tags: older versions of the tool sent none, and the host drops the link between a map and
+				// an entry missing from this list.
+				if (mod == null)
 				{
 					continue;
 				}
@@ -192,7 +202,10 @@ namespace CarX.Modding.Creator.Publishing.ModIo
 				builder = builder.SetDescription(Truncate(request.Description, Limits.MaxDescriptionLength));
 			}
 
-			builder = ApplyTags(builder, request.Tags);
+			if (m_config.Tags.Length > 0)
+			{
+				builder = builder.SetTags(m_config.Tags);
+			}
 
 			// Attaching the payload here rather than in a follow up upload also sidesteps a plugin defect: it cannot
 			// read back a mod that has no modfile, because ModObject.Modfile is a non-nullable struct while the api
@@ -270,6 +283,8 @@ namespace CarX.Modding.Creator.Publishing.ModIo
 				return ModOperationResult.Fail($"Could not read mod {modId} from mod.io: {getError.GetMessage()}");
 			}
 
+			string[] tags = await GetTagsToSendAsync(mod);
+
 			var builder = mod.Edit();
 
 			if (request.ShouldUpload(ModUploadFields.Title) && !string.IsNullOrWhiteSpace(request.Title))
@@ -295,7 +310,11 @@ namespace CarX.Modding.Creator.Publishing.ModIo
 				builder = builder.SetLogo(request.PreviewPath);
 			}
 
-			builder = ApplyTags(builder, request.Tags);
+			// The plugin edits the entry before it sends the file, so a game rule that requires a tag already sees it.
+			if (tags != null)
+			{
+				builder = builder.SetTags(tags);
+			}
 
 			if (request.Visibility != ModVisibility.Unknown)
 			{
@@ -353,12 +372,9 @@ namespace CarX.Modding.Creator.Publishing.ModIo
 
 		public string GetItemUrl(ModItemKey key)
 		{
-			if (!key.IsValid || m_config == null || string.IsNullOrWhiteSpace(m_config.ProfileUrl))
-			{
-				return string.Empty;
-			}
-
-			return $"{m_config.ProfileUrl.TrimEnd('/')}/m/{key.id}";
+			return IsInitialized && long.TryParse(key.id, out var modId)
+				? ModIoPageUrl.Get(Mod.Get(modId))
+				: string.Empty;
 		}
 
 		public void Dispose()
@@ -368,38 +384,39 @@ namespace CarX.Modding.Creator.Publishing.ModIo
 			m_config = null;
 		}
 
-		private ModBuilder ApplyTags(ModBuilder builder, string[] requestTags)
+		/// <summary>
+		/// The tag list an update has to send so that the entry gets the game's tags, or null when the tags must stay as
+		/// they are. SetTags replaces the whole list, so it has to contain what the author picked on the site.
+		/// </summary>
+		private async Task<string[]> GetTagsToSendAsync(Mod mod)
 		{
-			if (m_config == null || !m_config.ApplyContentTags)
+			if (ModTagMerge.AddMissing(GetTagNames(mod), m_config.Tags, null) == null)
 			{
-				return builder;
+				return null;
 			}
 
-			var tags = requestTags is { Length: > 0 } ? requestTags : m_context.ContentTags;
-			return tags.Length > 0 ? builder.SetTags(tags) : builder;
+			// The cached entry can be older than the author's last edit on the site, and its tag list would undo that edit.
+			var (modError, _) = await mod.GetModDetailsFromServer();
+			var (categoriesError, categories) = await GameTagCategory.GetGameTagOptions();
+
+			if (modError || categoriesError)
+			{
+				Debug.LogWarning($"Could not read the tags of mod {mod.Id} from mod.io, so they are left unchanged: " +
+				                 (modError ? modError : categoriesError).GetMessage());
+				return null;
+			}
+
+			string[][] singleChoiceGroups = categories
+				.Where(category => !category.MultiSelect)
+				.Select(category => category.Tags.Select(tag => tag.ApiName).ToArray())
+				.ToArray();
+
+			return ModTagMerge.AddMissing(GetTagNames(mod), m_config.Tags, singleChoiceGroups);
 		}
 
-		private bool MatchesContentTags(Mod mod)
+		private static string[] GetTagNames(Mod mod)
 		{
-			if (m_config == null || !m_config.ApplyContentTags || m_context.ContentTags.Length == 0)
-			{
-				return true;
-			}
-
-			if (mod.Tags == null)
-			{
-				return false;
-			}
-
-			foreach (var tag in mod.Tags)
-			{
-				if (tag != null && m_context.IsContentTag(tag.ApiName))
-				{
-					return true;
-				}
-			}
-
-			return false;
+			return mod.Tags?.Where(tag => tag != null).Select(tag => tag.ApiName).ToArray() ?? Array.Empty<string>();
 		}
 
 		private ModItem ToModItem(Mod mod)
@@ -411,7 +428,7 @@ namespace CarX.Modding.Creator.Publishing.ModIo
 				mod.Name,
 				// mod.io keeps a short summary and a long description; the uploader UI shows the short one.
 				string.IsNullOrWhiteSpace(mod.Summary) ? mod.Description : mod.Summary,
-				mod.Tags?.Where(tag => tag != null).Select(tag => tag.ApiName).ToArray(),
+				GetTagNames(mod),
 				logo is { IsValid: true } ? logo.Value.Url : string.Empty,
 				mod.File?.FileSize ?? 0L,
 				// The plugin never copies the hidden/public flag off the api response onto Mod, so it cannot be read.
@@ -479,17 +496,32 @@ namespace CarX.Modding.Creator.Publishing.ModIo
 		{
 			string[] failures = (builder.Results ?? new List<(ChangeFlags, Error)>())
 				.Where(result => result.Item2)
-				.Select(result => $"{result.Item1}: {result.Item2.GetMessage()}")
+				.Select(result => $"{result.Item1}: {Describe(result.Item2)}")
 				.ToArray();
 
 			if (failures.Length == 0)
 			{
-				return error.GetMessage();
+				return Describe(error);
 			}
 
 			return error
-				? $"{error.GetMessage()} ({string.Join("; ", failures)})"
+				? $"{Describe(error)} ({string.Join("; ", failures)})"
 				: string.Join("; ", failures);
+		}
+
+		/// <summary>The plugin's own text, except for a refusal by a game rule, which it reports as a bare number.</summary>
+		private static string Describe(Error error)
+		{
+			if ((long)error.Code != RuleRefusalErrorRef)
+			{
+				return error.GetMessage();
+			}
+
+			string reason = (error as ErrorEmbedded)?.Message;
+
+			return "a rule that the game's owner set up on mod.io rejected it" +
+			       (string.IsNullOrWhiteSpace(reason) ? string.Empty : $" with the message \"{reason.Trim()}\"") +
+			       $" (error {RuleRefusalErrorRef})";
 		}
 
 		/// <summary>Whether some part of the publish failed that <see cref="ModBuilder.Publish"/> does not report itself.</summary>

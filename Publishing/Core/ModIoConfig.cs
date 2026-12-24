@@ -59,6 +59,10 @@ namespace CarX.Modding.Creator.Publishing
 			[Tooltip("Public page of the game on mod.io, e.g. https://mod.io/g/your-game. Used for item links.")]
 			public string profileUrl;
 
+			[Tooltip("Tags every new publication gets. They must be registered on mod.io first (Admin -> Tags), otherwise " +
+			         "mod.io rejects them. A game can require a tag: without it mod.io refuses the file.")]
+			public string[] tags = Array.Empty<string>();
+
 			[Tooltip("Uncheck to take this game out of the picker without deleting the entry and its credentials.")]
 			public bool available = true;
 		}
@@ -74,10 +78,6 @@ namespace CarX.Modding.Creator.Publishing
 		[Header("Api")]
 		[Tooltip("Language code sent to the api for localised strings.")]
 		[SerializeField] private string m_defaultLanguage = "en";
-
-		[Tooltip("Send and filter by the shared content tags. mod.io rejects tags that are not registered in the " +
-		         "game admin panel first (Admin -> Tags), so leave this off until the tags exist there.")]
-		[SerializeField] private bool m_applyContentTags;
 
 		[Tooltip("How much the mod.io SDK logs. Raise to Verbose when diagnosing a failure - the plugin reports the " +
 		         "cause of a malformed response only at that level and otherwise just says INVALID_JSON.")]
@@ -150,6 +150,9 @@ namespace CarX.Modding.Creator.Publishing
 
 		public string ProfileUrl => SelectedGame?.profileUrl ?? string.Empty;
 
+		/// <summary>Tags of the selected game that every new publication gets, see <see cref="GameEntry.tags"/>.</summary>
+		public string[] Tags => SelectedGame?.tags ?? Array.Empty<string>();
+
 		/// <summary>
 		/// Endpoint the api is reached on. Derived from the game id when not set explicitly: the per game path is
 		/// deterministic, and leaving it blank is far safer than carrying over the deprecated shared domain.
@@ -172,8 +175,6 @@ namespace CarX.Modding.Creator.Publishing
 		}
 
 		public string DefaultLanguage => string.IsNullOrWhiteSpace(m_defaultLanguage) ? "en" : m_defaultLanguage;
-
-		public bool ApplyContentTags => m_applyContentTags;
 
 		public ModIoLogLevel LogLevel => m_logLevel;
 

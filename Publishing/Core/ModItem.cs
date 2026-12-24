@@ -16,6 +16,12 @@ namespace CarX.Modding.Creator.Publishing
 
 		public string[] Tags { get; }
 
+		/// <summary>
+		/// The entry was published by an earlier version of the tool. The vendor decides how to tell: a tag that marks old
+		/// entries on one vendor is an ordinary tag on another.
+		/// </summary>
+		public bool IsLegacy { get; }
+
 		/// <summary>Absolute url of the preview image, or empty when the vendor has no preview for this entry.</summary>
 		public string PreviewUrl { get; }
 
@@ -50,7 +56,8 @@ namespace CarX.Modding.Creator.Publishing
 			long payloadSizeBytes,
 			ModVisibility visibility,
 			string statusLabel,
-			string localInstallDirectory, string publishedVersion = null)
+			string localInstallDirectory, string publishedVersion = null,
+			bool isLegacy = false)
 		{
 			Key = key;
 			Title = title ?? string.Empty;
@@ -62,6 +69,7 @@ namespace CarX.Modding.Creator.Publishing
 			Visibility = visibility;
 			StatusLabel = statusLabel ?? string.Empty;
 			LocalInstallDirectory = localInstallDirectory ?? string.Empty;
+			IsLegacy = isLegacy;
 		}
 
 		public bool HasTag(string tag)
