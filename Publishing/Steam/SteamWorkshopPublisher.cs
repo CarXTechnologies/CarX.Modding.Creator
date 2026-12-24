@@ -474,7 +474,8 @@ namespace CarX.Modding.Creator.Publishing.Steam
 				// Steam also knows FriendsOnly and Unlisted; the shared contract only separates public from not public.
 				item.IsPublic ? ModVisibility.Public : ModVisibility.Private,
 				DescribeStatus(item),
-				GetLocalTestDirectory(item));
+				GetLocalTestDirectory(item),
+				isLegacy: item.Tags != null && Array.Exists(item.Tags, m_context.IsLegacyContentTag));
 		}
 
 		private static string DescribeStatus(Item item)
