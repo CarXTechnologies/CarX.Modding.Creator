@@ -13,8 +13,11 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 	/// </summary>
 	public static class RenderCoreExtractor
 	{
-		/// <summary>Extraction version (provenance tool): bump when record semantics change within the same format.</summary>
-		public const string ToolVersion = "2";
+		/// <summary>
+		/// Extraction version (provenance tool): bump when record semantics change within the same format.
+		/// 3: pass and passconfig records see files taken with #include_with_pragmas.
+		/// </summary>
+		public const string ToolVersion = "3";
 
 		public const string PackageManifest = "package.json";
 
@@ -40,7 +43,7 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 			List<string> setupLines = CSharpMethodExtractor.ExtractBody(locator.Read(setupPath), CSharpMethodExtractor.SetupMethodName, setupPath);
 
 			string shaderPath = Locate(locator, StandardShaderParser.FileName, RenderCoreLockFile.ShaderRole, files);
-			RenderCoreShaderInfo shader = StandardShaderParser.Parse(locator.Read(shaderPath), shaderPath);
+			RenderCoreShaderInfo shader = StandardShaderParser.Parse(locator.Read(shaderPath), shaderPath, locator);
 
 			var definitions = new MaterialDefinitionsParser(locator, shader, shaderPath, enumEntries.Select(entry => entry.name));
 			files.Add(RenderCoreLockFile.DefinitionsRole, definitions.DefinitionsPath);

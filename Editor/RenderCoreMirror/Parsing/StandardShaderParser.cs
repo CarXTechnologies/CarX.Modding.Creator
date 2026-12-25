@@ -8,12 +8,15 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 	/// Standard.shader: the Properties block (name, type, default literal, [Gamma]) and per pass the keyword declarations from #pragma
 	/// multi_compile*/shader_feature*/dynamic_branch* (grouped by directive) and program texts. Shader and SubShader HLSLINCLUDE blocks
 	/// are added to each pass. A #pragma inside #if is marked with ConditionalPrefix; directives are read as by the preprocessor ("#if(", "#if!",
-	/// "# if" are also #if); an extra #endif or unclosed #if is RCM002. Program HLSL code is not parsed here (MaterialDefinitionsParser
-	/// evaluates it).
+	/// "# if" are also #if); an extra #endif or unclosed #if is RCM002. #include_with_pragmas is followed: Unity takes declarations from that
+	/// file as if they were in the program, while #pragma behind a plain #include is ignored. Program HLSL code is not parsed here
+	/// (MaterialDefinitionsParser evaluates it).
 	/// </summary>
 	public static class StandardShaderParser
 	{
 		public const string FileName = "Standard.shader";
+
+		private const int MaxIncludeDepth = 16;
 
 		// Built-in directives without a keyword list.
 		private static readonly HashSet<string> s_builtinPragmas = new HashSet<string>(StringComparer.Ordinal)
@@ -23,25 +26,28 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 			"multi_compile_prepassfinal", "multi_compile_particles"
 		};
 
-		public static RenderCoreShaderInfo Parse(string text, string path)
+		/// <summary>locator resolves and reads files of #include_with_pragmas; path is the shader path from the package root.</summary>
+		public static RenderCoreShaderInfo Parse(string text, string path, RenderCoreFileLocator locator)
 		{
 			string code = RenderCoreText.StripComments(RenderCoreText.Normalize(text));
-			var parser = new Scanner(code, path);
+			var parser = new Scanner(code, path, locator);
 			parser.Run();
 			return new RenderCoreShaderInfo(parser.properties, parser.passes);
 		}
 
-		/// <summary>Keyword declaration: directive, line, whether it is inside #if.</summary>
+		/// <summary>Keyword declaration: directive (with ConditionalPrefix if inside #if), file and line.</summary>
 		private readonly struct Pragma
 		{
 			public readonly string keyword;
 			public readonly string kind;
+			public readonly string path;
 			public readonly int line;
 
-			public Pragma(string keyword, string kind, int line)
+			public Pragma(string keyword, string kind, string path, int line)
 			{
 				this.keyword = keyword;
 				this.kind = kind;
+				this.path = path;
 				this.line = line;
 			}
 		}
@@ -77,15 +83,17 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 
 			private readonly string m_code;
 			private readonly string m_path;
+			private readonly RenderCoreFileLocator m_locator;
 			private readonly List<Frame> m_frames = new List<Frame>();
 			private FrameKind m_pendingKind = FrameKind.Other;
 			private string m_lastIdentifier;
 			private bool m_expectPassName;
 
-			public Scanner(string code, string path)
+			public Scanner(string code, string path, RenderCoreFileLocator locator)
 			{
 				m_code = code;
 				m_path = path;
+				m_locator = locator;
 			}
 
 			public void Run()
@@ -223,7 +231,7 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 			private void ClosePass(Frame frame)
 			{
 				var kinds = new Dictionary<string, string>(StringComparer.Ordinal);
-				var lines = new Dictionary<string, int>(StringComparer.Ordinal);
+				var declarations = new Dictionary<string, Pragma>(StringComparer.Ordinal);
 				var groups = new List<IReadOnlyList<string>>();
 				var programs = new List<RenderCoreShaderProgram>();
 
@@ -232,13 +240,13 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 				{
 					if (scope.kind == FrameKind.Shader || scope.kind == FrameKind.SubShader)
 					{
-						AddPragmas(scope.pragmas, kinds, lines);
+						AddPragmas(scope.pragmas, kinds, declarations);
 						groups.AddRange(scope.groups);
 						programs.AddRange(scope.programs);
 					}
 				}
 
-				AddPragmas(frame.pragmas, kinds, lines);
+				AddPragmas(frame.pragmas, kinds, declarations);
 				groups.AddRange(frame.groups);
 				programs.AddRange(frame.programs.Where(program => program.isInclude));
 				programs.AddRange(frame.programs.Where(program => !program.isInclude));
@@ -258,23 +266,23 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 				passes.Add(new RenderCoreShaderPass(name, frame.line, kinds, groups, programs));
 			}
 
-			private void AddPragmas(List<Pragma> pragmas, Dictionary<string, string> kinds, Dictionary<string, int> lines)
+			private static void AddPragmas(List<Pragma> pragmas, Dictionary<string, string> kinds, Dictionary<string, Pragma> declarations)
 			{
 				foreach (Pragma pragma in pragmas)
 				{
-					if (kinds.TryGetValue(pragma.keyword, out string existing))
+					if (declarations.TryGetValue(pragma.keyword, out Pragma existing))
 					{
-						if (existing != pragma.kind)
+						if (existing.kind != pragma.kind)
 						{
-							throw Error(pragma.line,
-								$"keyword {pragma.keyword} is declared twice in the pass with different directives: {existing} (line {lines[pragma.keyword]}) and {pragma.kind}");
+							throw Error(pragma.path, pragma.line,
+								$"keyword {pragma.keyword} is declared twice in the pass with different directives: {existing.kind} ({existing.path}:{existing.line}) and {pragma.kind}");
 						}
 
 						continue;
 					}
 
 					kinds.Add(pragma.keyword, pragma.kind);
-					lines.Add(pragma.keyword, pragma.line);
+					declarations.Add(pragma.keyword, pragma);
 				}
 			}
 
@@ -293,7 +301,7 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 				{
 					int firstLine = RenderCoreText.LineOf(m_code, end);
 					string program = m_code.Substring(end, close - end);
-					ReadPragmas(program, firstLine, owner);
+					ReadPragmas(program, m_path, firstLine, isConditional: false, depth: 0, owner);
 					owner.programs.Add(new RenderCoreShaderProgram(new string(c: '\n', count: firstLine - 1) + program, isInclude));
 				}
 
@@ -302,7 +310,10 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 				return close + endMarker.Length;
 			}
 
-			private void ReadPragmas(string program, int firstLine, Frame owner)
+			/// <summary>
+			/// Declarations of a program or of a file it takes with #include_with_pragmas (isConditional — the include itself is inside #if).
+			/// </summary>
+			private void ReadPragmas(string program, string path, int firstLine, bool isConditional, int depth, Frame owner)
 			{
 				var conditionalLines = new List<int>();
 
@@ -330,10 +341,13 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 						case "endif":
 							if (conditionalLines.Count == 0)
 							{
-								throw Error(lineNumber, "#endif without #if in the pass program");
+								throw Error(path, lineNumber, "#endif without #if in the pass program");
 							}
 
 							conditionalLines.RemoveAt(conditionalLines.Count - 1);
+							continue;
+						case HlslConditionEvaluator.IncludeWithPragmasDirective:
+							ReadIncludedPragmas(body.Substring(directive.Length).Trim(), path, lineNumber, isConditional || conditionalLines.Count > 0, depth, owner);
 							continue;
 						case "pragma":
 							break;
@@ -348,7 +362,7 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 						continue;
 					}
 
-					string kind = conditionalLines.Count > 0 ? RenderCoreLockPassKeyword.ConditionalPrefix + words[0] : words[0];
+					string kind = isConditional || conditionalLines.Count > 0 ? RenderCoreLockPassKeyword.ConditionalPrefix + words[0] : words[0];
 					var group = new List<string>();
 
 					for (int index = 1; index < words.Length; index++)
@@ -358,7 +372,7 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 						// "_" and "__" mean the variant without a keyword.
 						if (keyword.Trim('_').Length > 0)
 						{
-							owner.pragmas.Add(new Pragma(keyword, kind, lineNumber));
+							owner.pragmas.Add(new Pragma(keyword, kind, path, lineNumber));
 							group.Add(keyword);
 						}
 					}
@@ -371,8 +385,19 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 
 				if (conditionalLines.Count > 0)
 				{
-					throw Error(conditionalLines[conditionalLines.Count - 1], "#if without #endif in the pass program");
+					throw Error(path, conditionalLines[conditionalLines.Count - 1], "#if without #endif in the pass program");
 				}
+			}
+
+			private void ReadIncludedPragmas(string argument, string path, int line, bool isConditional, int depth, Frame owner)
+			{
+				if (depth >= MaxIncludeDepth)
+				{
+					throw Error(path, line, "#include_with_pragmas nesting is too deep");
+				}
+
+				string resolved = m_locator.LocateInclude(path, HlslConditionEvaluator.ReadIncludePath(argument, path, line), line);
+				ReadPragmas(RenderCoreText.StripComments(m_locator.Read(resolved)), resolved, firstLine: 1, isConditional, depth + 1, owner);
 			}
 
 			private static string ReadIdentifier(string text)
@@ -640,7 +665,12 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 
 			private RenderCoreMirrorException Error(int line, string reason)
 			{
-				return new RenderCoreMirrorException(RenderCoreFindingCodes.Parse, m_path, line, reason);
+				return Error(m_path, line, reason);
+			}
+
+			private static RenderCoreMirrorException Error(string path, int line, string reason)
+			{
+				return new RenderCoreMirrorException(RenderCoreFindingCodes.Parse, path, line, reason);
 			}
 		}
 	}

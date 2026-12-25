@@ -363,7 +363,7 @@ namespace CarX.Modding.Creator.Tests
 				"\tCustomEditor \"RenderCore.Editor.StandardShaderGUI\"",
 				"}");
 
-			RenderCoreShaderInfo shader = StandardShaderParser.Parse(text, "Standard.shader");
+			RenderCoreShaderInfo shader = ParseShader(text);
 
 			Assert.That(shader.properties.Select(property => property.name), Is.EqualTo(new[] { "u_sTexture", "u_sPackedMap", "u_vColor", "u_fRange" }));
 			Assert.That(shader.TryGetProperty("u_sTexture", out RenderCoreLockShaderProperty texture), Is.True);
@@ -406,7 +406,7 @@ namespace CarX.Modding.Creator.Tests
 				"ENDHLSL",
 				"} } }");
 
-			RenderCoreShaderInfo shader = StandardShaderParser.Parse(text, "Standard.shader");
+			RenderCoreShaderInfo shader = ParseShader(text);
 
 			Assert.That(shader.TryGetPass("Forward", out RenderCoreShaderPass forward), Is.True);
 			Assert.That(forward.GetKind("MAT_A"), Is.EqualTo(RenderCoreLockPassKeyword.ConditionalPrefix + "multi_compile_local"));
@@ -428,7 +428,7 @@ namespace CarX.Modding.Creator.Tests
 				"ENDHLSL",
 				"} } }");
 
-			RenderCoreMirrorException error = Assert.Throws<RenderCoreMirrorException>(() => StandardShaderParser.Parse(text, "Standard.shader"));
+			RenderCoreMirrorException error = Assert.Throws<RenderCoreMirrorException>(() => ParseShader(text));
 
 			Assert.That(error.code, Is.EqualTo(RenderCoreFindingCodes.Parse));
 			Assert.That(error.line, Is.EqualTo(4));
@@ -446,9 +446,58 @@ namespace CarX.Modding.Creator.Tests
 				"ENDHLSL",
 				"} } }");
 
-			RenderCoreMirrorException error = Assert.Throws<RenderCoreMirrorException>(() => StandardShaderParser.Parse(text, "Standard.shader"));
+			RenderCoreMirrorException error = Assert.Throws<RenderCoreMirrorException>(() => ParseShader(text));
 			Assert.That(error.code, Is.EqualTo(RenderCoreFindingCodes.Parse));
 			Assert.That(error.line, Is.EqualTo(4));
+		}
+
+		[Test]
+		public void ShaderParserTakesPragmasOnlyFromIncludeWithPragmas()
+		{
+			string text = Lines(
+				"Shader \"S\" { SubShader { Pass { Name \"DepthOnly\"",
+				"HLSLPROGRAM",
+				"#include_with_pragmas \"Passes/PrePass.hlsl\"",
+				"#include \"Passes/Plain.hlsl\"",
+				"#if defined(SHADER_API_MOBILE)",
+				"#include_with_pragmas \"Passes/Mobile.hlsl\"",
+				"#endif",
+				"ENDHLSL",
+				"} } }");
+			var files = new Dictionary<string, string>
+			{
+				["Passes/PrePass.hlsl"] = Lines("#pragma once", "#include_with_pragmas \"Nested/Keywords.hlsl\"", "#pragma multi_compile_local _ \\", "\tALPHATEST \\", "\tMAT_A"),
+				["Passes/Nested/Keywords.hlsl"] = "#pragma multi_compile _ NESTED",
+				["Passes/Plain.hlsl"] = "#pragma multi_compile _ PLAIN",
+				["Passes/Mobile.hlsl"] = "#pragma multi_compile _ MOBILE"
+			};
+
+			RenderCoreShaderInfo shader = ParseShader(text, files);
+
+			Assert.That(shader.TryGetPass("DepthOnly", out RenderCoreShaderPass depth), Is.True);
+			Assert.That(depth.GetKind("ALPHATEST"), Is.EqualTo("multi_compile_local"));
+			Assert.That(depth.GetKind("MAT_A"), Is.EqualTo("multi_compile_local"));
+			Assert.That(depth.GetKind("NESTED"), Is.EqualTo("multi_compile"));
+			Assert.That(depth.GetKind("PLAIN"), Is.EqualTo(RenderCoreLockPassKeyword.AbsentKind), "Unity ignores #pragma behind a plain #include");
+			Assert.That(depth.GetKind("MOBILE"), Is.EqualTo(RenderCoreLockPassKeyword.ConditionalPrefix + "multi_compile"));
+			Assert.That(depth.keywordGroups.Select(group => string.Join(" ", group)), Is.EqualTo(new[] { "NESTED", "ALPHATEST MAT_A", "MOBILE" }));
+		}
+
+		[TestCase("Passes/Missing.hlsl")]
+		[TestCase("Packages/com.fixture.other/Shaders/PrePass.hlsl")]
+		public void ShaderParserRejectsUnreadableIncludeWithPragmas(string include)
+		{
+			string text = Lines(
+				"Shader \"S\" { SubShader { Pass { Name \"DepthOnly\"",
+				"HLSLPROGRAM",
+				$"#include_with_pragmas \"{include}\"",
+				"ENDHLSL",
+				"} } }");
+
+			RenderCoreMirrorException error = Assert.Throws<RenderCoreMirrorException>(() => ParseShader(text));
+
+			Assert.That(error.code, Is.EqualTo(RenderCoreFindingCodes.Locate));
+			Assert.That(error.line, Is.EqualTo(3));
 		}
 
 		[Test]
@@ -622,6 +671,40 @@ namespace CarX.Modding.Creator.Tests
 		}
 
 		[Test]
+		public void PassProgramMovedToIncludeWithPragmasIsReadInFull()
+		{
+			const string PrePass = FixtureStandard + "FixturePrePass.hlsl";
+			Dictionary<string, string> fixture = CreateFixture();
+			RenderCoreLock committed = Extract(fixture);
+			string program = Lines(
+				"#define FIXTURE_DEPTH_SETUP",
+				"\t\t\t\t#include \"Materials/Standard/StandardMaterialDefinitions.hlsl\"",
+				"\t\t\t\t#include \"Materials/Standard/StandardMaterialFunctions.hlsl\"",
+				"\t\t\t\t#pragma multi_compile_local _ ALPHATEST");
+			Dictionary<string, string> moved = Replace(fixture, program, "\t\t\t\t#include_with_pragmas \"Materials/Standard/FixturePrePass.hlsl\"");
+			moved.Add(PrePass, Lines("#pragma once", program.Replace("Materials/Standard/", "")));
+
+			RenderCoreLock movedLock = Extract(moved);
+
+			// Declarations and what the pass compiles are the same; only the program text differs.
+			Assert.That(movedLock.GetPassKind("DepthOnly", RenderCoreLock.AlphaTestKeyword), Is.EqualTo("multi_compile_local"));
+			RenderCoreLockPassConfig before = committed.passConfigs.Single();
+			RenderCoreLockPassConfig after = movedLock.passConfigs.Single();
+			Assert.That(after.keywords, Is.EqualTo(before.keywords));
+			Assert.That(after.defs, Is.EqualTo(before.defs));
+			Assert.That(after.features, Is.EqualTo(before.features));
+			Assert.That(after.otherDefines, Is.EqualTo(before.otherDefines));
+			Assert.That(after.streams, Is.EqualTo(before.streams));
+			Assert.That(after.decodeHash, Is.EqualTo(before.decodeHash));
+
+			// An edit inside the file is an edit of the program; its #pragma lines are compared by pass records.
+			Dictionary<string, string> edited = Replace(moved, "#define FIXTURE_DEPTH_SETUP", "#define FIXTURE_DEPTH_SETUP\nfloat FixtureBias;");
+			Assert.That(Extract(edited).passConfigs.Single().programHash, Is.Not.EqualTo(after.programHash));
+			Dictionary<string, string> keyword = Replace(moved, "_ ALPHATEST", "_ ALPHATEST MAT_CAR_DEFAULT");
+			Assert.That(Extract(keyword).passConfigs.Single().programHash, Is.EqualTo(after.programHash));
+		}
+
+		[Test]
 		public void DiffIgnoresDeadBranchesMovedFilesAndExcludedVariants()
 		{
 			Dictionary<string, string> fixture = CreateFixture();
@@ -669,6 +752,12 @@ namespace CarX.Modding.Creator.Tests
 		private static RenderCoreLock Extract(IReadOnlyDictionary<string, string> files)
 		{
 			return RenderCoreExtractor.Extract(new MemoryRenderCoreSourceProvider(files, commit: "fixture"), RenderCoreScope.Default);
+		}
+
+		private static RenderCoreShaderInfo ParseShader(string text, IReadOnlyDictionary<string, string> files = null)
+		{
+			var provider = new MemoryRenderCoreSourceProvider(files ?? new Dictionary<string, string>(), commit: "fixture");
+			return StandardShaderParser.Parse(text, "Standard.shader", new RenderCoreFileLocator(provider));
 		}
 
 		private static Dictionary<string, string> Replace(Dictionary<string, string> files, string original, string replacement)

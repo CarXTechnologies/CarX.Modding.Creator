@@ -107,13 +107,14 @@ dotnet run --project Tools~/RenderCoreMirror -- legacy-diff --sdk . --old-dll <C
   вариант (`SHADING_*`, `APPLY_SSAO`, `PACKED_MESH*`, `DOTS_INSTANCING_ON` …), и на макросах платформы (`SHADER_API_*`, `UNITY_*`) —
   «неизвестно»: в отпечаток идут все их ветки вместе с директивами. Имя, определённое только в такой ветке, пишется с суффиксом `?`
   (`MATERIALFEATURE_X?`) — правила его не знают, и ворота отказывают;
-- `pass` — объявление каждого keyword'а в Forward, ForwardGhost, DepthOnly и ShadowCaster;
+- `pass` — объявление каждого keyword'а в Forward, ForwardGhost, DepthOnly и ShadowCaster. Файлы, подключённые через
+  `#include_with_pragmas`, читаются как часть программы прохода (как в Unity), `#pragma` за обычным `#include` не учитываются;
 - `passconfig` — что компилируют проходы выреза DepthOnly и ShadowCaster для вариантов альфа-теста (Forward рисует с ZTest Equal, вырез
   делают они): ключ — keyword'ы материала, которые проход объявляет (обычно общий `ALPHATEST`). Программа прохода из `Standard.shader`
   вычисляется сама, в конфигурации по умолчанию (keyword'ы прохода выключены), и подключает Definitions/Functions там, где их включает:
   Defs, особенности, прочие define'ы, потоки, библиотеки, отпечаток Func и отпечаток программы (`program` — её активные строки без
-  `#pragma`, ветки на keyword'ах прохода и платформе — целиком; car-ветки отброшены). Генератор сверяет всё, кроме прочих define'ов,
-  с `MirrorPassReview` в аннотациях (RCM045);
+  `#pragma`, ветки на keyword'ах прохода и платформе — целиком; car-ветки отброшены; строки файлов из
+  `#include_with_pragmas` входят). Генератор сверяет всё, кроме прочих define'ов, с `MirrorPassReview` в аннотациях (RCM045);
 - `setup` — отпечаток нормализованного тела `EditorUtils.SetupMaterialVariant` (строки тоже не пишутся);
 - `provenance` — версия пакета, коммит, версия утилиты. Не сравнивается и не входит в `LockContentHash`.
 
