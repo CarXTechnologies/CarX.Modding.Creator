@@ -161,12 +161,14 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 
 		/// <summary>
 		/// All offered alpha-test variants are cut by the shared ALPHATEST branch: neither DepthOnly nor ShadowCaster declares their keywords
-		/// (layout key "depth:generic shadow:generic"). Reviewed: cutout by packed B, fixed threshold, vertex streams — UV0.
+		/// (layout key "depth:generic shadow:generic"). Reviewed: cutout by packed B, fixed threshold, vertex streams — UV0, in DepthOnly also normal.
+		/// rendercore 81d801ed2 moved the DepthOnly program to StandardPrePass.hlsl and made it always write normals; ShadowCaster changed only in
+		/// SIMPLE_SHADING (reflection cubemaps). The cutout code (decode hash) is the same, so contract revisions stay.
 		/// </summary>
 		public static IReadOnlyList<MirrorPassReview> AlphaTestPasses { get; } = new[]
 		{
-			PassReview("DepthOnly", keywords: "ALPHATEST", reviewedHash: "ce5a1c54d109"),
-			PassReview("ShadowCaster", keywords: "ALPHATEST", reviewedHash: "75aff8984aae")
+			PassReview("DepthOnly", keywords: "ALPHATEST", reviewedHash: "2e780a8c98d5"),
+			PassReview("ShadowCaster", keywords: "ALPHATEST", reviewedHash: "63385602f492")
 		};
 
 		public static IReadOnlyList<MirrorSuggestion> Suggestions { get; } = new[]

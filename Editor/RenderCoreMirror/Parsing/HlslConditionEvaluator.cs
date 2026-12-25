@@ -19,6 +19,9 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 		/// <summary>Compiler and platform macros: the value depends on the build, not on the variant.</summary>
 		public static IReadOnlyList<string> PlatformPrefixes { get; } = new[] { "SHADER_API_", "SHADER_TARGET", "SHADER_STAGE_", "UNITY_" };
 
+		/// <summary>Unity directive: #include that also takes #pragma of the included file (a plain #include ignores them).</summary>
+		public const string IncludeWithPragmasDirective = "include_with_pragmas";
+
 		private const int MaxMacroDepth = 16;
 
 		private readonly Dictionary<string, string> m_defines = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -36,6 +39,12 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 
 		/// <summary>The current #include is in a branch with an unknown condition (read in the include handler).</summary>
 		public bool IncludeIsConditional { get; private set; }
+
+		/// <summary>
+		/// The current include is #include_with_pragmas: the file is a part of the shader program (Unity also takes its #pragma). Read in the
+		/// include handler.
+		/// </summary>
+		public bool IncludeHasPragmas { get; private set; }
 
 		/// <summary>
 		/// Which names are unknown: runtimeKeywords — pass keywords not decided by the variant; platform — macros with the
@@ -83,9 +92,10 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 		}
 
 		/// <summary>
-		/// Walks a file: condition branches, #define/#undef. For an active #include calls include(quoted path, line); the handler decides whether
-		/// to go inside (with the same instance; the include branch inherits unknownness). Active lines and directives, except the conditions of
-		/// decided chains, are added to output (comments removed, whitespace collapsed, empty lines skipped); output may be null.
+		/// Walks a file: condition branches, #define/#undef. For an active #include or #include_with_pragmas (IncludeHasPragmas) calls
+		/// include(quoted path, line); the handler decides whether to go inside (with the same instance; the include branch inherits
+		/// unknownness). Active lines and directives, except the conditions of decided chains, are added to output (comments removed,
+		/// whitespace collapsed, empty lines skipped); output may be null.
 		/// </summary>
 		public void Process(string text, string path, Action<string, int> include, List<string> output)
 		{
@@ -142,7 +152,8 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 						ProcessUndefine(ReadIdentifier(argument, start: 0), maybe);
 						break;
 					case "include":
-						Include(include, ReadIncludePath(argument, path, line.number), line.number, active);
+					case IncludeWithPragmasDirective:
+						Include(include, ReadIncludePath(argument, path, line.number), line.number, active, directive == IncludeWithPragmasDirective);
 						break;
 				}
 
@@ -176,7 +187,7 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 			return value.number != 0 ? HlslActivity.Active : HlslActivity.Inactive;
 		}
 
-		private void Include(Action<string, int> include, string includePath, int line, HlslActivity active)
+		private void Include(Action<string, int> include, string includePath, int line, HlslActivity active, bool hasPragmas)
 		{
 			if (include == null)
 			{
@@ -185,8 +196,10 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 
 			HlslActivity savedAmbient = m_ambient;
 			bool savedConditional = IncludeIsConditional;
+			bool savedPragmas = IncludeHasPragmas;
 			m_ambient = active;
 			IncludeIsConditional = active == HlslActivity.Maybe;
+			IncludeHasPragmas = hasPragmas;
 
 			try
 			{
@@ -196,6 +209,7 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 			{
 				m_ambient = savedAmbient;
 				IncludeIsConditional = savedConditional;
+				IncludeHasPragmas = savedPragmas;
 			}
 		}
 
@@ -351,7 +365,8 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 			return (HlslActivity)((int)HlslActivity.Active - (int)value);
 		}
 
-		private static string ReadIncludePath(string argument, string path, int line)
+		/// <summary>Path from the #include or #include_with_pragmas argument: "…" or &lt;…&gt;; anything else is RCM002.</summary>
+		public static string ReadIncludePath(string argument, string path, int line)
 		{
 			if (argument.Length >= 2 && (argument[0] == '"' || argument[0] == '<'))
 			{

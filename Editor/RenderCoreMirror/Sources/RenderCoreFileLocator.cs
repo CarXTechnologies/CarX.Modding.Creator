@@ -118,6 +118,13 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 			return paths[0];
 		}
 
+		/// <summary>ResolveInclude for a file the mirror must read (#include_with_pragmas): not found or from another package is RCM001.</summary>
+		public string LocateInclude(string includingPath, string include, int line)
+		{
+			return ResolveInclude(includingPath, include, line) ??
+				throw new RenderCoreMirrorException(RenderCoreFindingCodes.Locate, includingPath, line, $"#include \"{include}\" not found in the package");
+		}
+
 		public static bool IsIgnoredDirectory(string name)
 		{
 			return name.StartsWith(".", StringComparison.Ordinal) || name.EndsWith("~", StringComparison.Ordinal);
