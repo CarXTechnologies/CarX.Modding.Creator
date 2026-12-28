@@ -23,6 +23,8 @@ namespace CarX.Modding.Creator.Runtime
 		public string version;
 		public List<StaticInstance> staticObjects;
 		public List<RigidbodyInstance> rigidbodies;
+		// Bodies that follow a clip; empty in a map without motion, absent in older documents.
+		public List<RigidbodyMotionInstance> motions;
 
 		public StaticHierarchyMeta(string id, string version, List<StaticInstance> staticObjects)
 		{
