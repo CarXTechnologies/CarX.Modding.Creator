@@ -13,7 +13,8 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 	/// - Forward (Evaluate): the variant keyword, its additionalKeywords declared in Forward, and SHADERPASS_FORWARD are defined.
 	/// - alpha-test clip passes (EvaluatePass, DepthOnly/ShadowCaster): the pass program from Standard.shader is evaluated itself, with the
 	///   material keywords the pass declares (usually the shared ALPHATEST) and the other pass keywords "off";
-	///   Definitions/Functions are included where the program includes them. These passes produce the clip: Forward draws with ZTest Equal.
+	///   Definitions/Functions are included where the program includes them. A file taken with #include_with_pragmas is a part of the program:
+	///   it is evaluated and hashed together with it. These passes produce the clip: Forward draws with ZTest Equal.
 	/// In Definitions/Functions, pass keywords not decided by the variant (quality preset, SSAO, DOTS …) and platform macros are
 	/// "unknown": their branches stay in the hash in full (HlslConditionEvaluator).
 	/// </summary>
@@ -119,7 +120,8 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 
 			foreach (RenderCoreShaderProgram program in pass.programs)
 			{
-				evaluator.Process(program.text, m_shaderPath, (include, line) => IncludeFromPass(evaluator, collector, runtime, inputs, include, line), output: null);
+				ProcessProgram(evaluator, program.text, m_shaderPath, depth: 0,
+					(path, include, line) => IncludeFromPass(evaluator, collector, runtime, inputs, path, include, line), output: null);
 			}
 
 			if (!collector.HasDefines)
@@ -202,16 +204,41 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 				output);
 		}
 
-		private void IncludeFromPass(HlslConditionEvaluator evaluator, Collector collector, HashSet<string> runtime, ICollection<string> inputs, string include,
-			int line)
+		/// <summary>
+		/// Pass program text together with the files it takes with #include_with_pragmas (output gets their active lines too). For an include
+		/// calls include(including path, quoted path, line) first: true — handled there; a plain #include that is not handled is not read.
+		/// </summary>
+		private void ProcessProgram(HlslConditionEvaluator evaluator, string text, string path, int depth, Func<string, string, int, bool> include,
+			List<string> output)
 		{
-			string resolved = m_locator.ResolveInclude(m_shaderPath, include, line);
+			evaluator.Process(text, path, (name, line) =>
+			{
+				if ((include != null && include(path, name, line)) || !evaluator.IncludeHasPragmas)
+				{
+					return;
+				}
+
+				if (depth >= MaxIncludeDepth)
+				{
+					throw new RenderCoreMirrorException(RenderCoreFindingCodes.Parse, path, line, "#include_with_pragmas nesting is too deep");
+				}
+
+				string resolved = m_locator.LocateInclude(path, name, line);
+				ProcessProgram(evaluator, m_locator.Read(resolved), resolved, depth + 1, include, output);
+			}, output);
+		}
+
+		/// <summary>Definitions/Functions included by the pass program; false for any other file.</summary>
+		private bool IncludeFromPass(HlslConditionEvaluator evaluator, Collector collector, HashSet<string> runtime, ICollection<string> inputs,
+			string includingPath, string include, int line)
+		{
+			string resolved = m_locator.ResolveInclude(includingPath, include, line);
 			bool definitions = resolved == m_definitionsPath;
 
-			// The mirror does not read other program includes (vertex input, pass library): their edits show in the program hash.
+			// The mirror does not read other plain includes of the program (vertex input, pass library): only the include line is in the hash.
 			if (!definitions && resolved != m_functionsPath)
 			{
-				return;
+				return false;
 			}
 
 			evaluator.SetUndecidable(runtime, platform: true);
@@ -233,6 +260,8 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 			{
 				evaluator.SetUndecidable(runtimeKeywords: null, platform: false);
 			}
+
+			return true;
 		}
 
 		private void ProcessDefinitions(HlslConditionEvaluator evaluator, Collector collector)
@@ -264,7 +293,7 @@ namespace CarX.Modding.Creator.RenderCoreMirror
 			foreach (RenderCoreShaderProgram program in pass.programs)
 			{
 				// HLSLINCLUDE is shared by all passes: its defines are visible to the evaluation, but only the pass program goes into the hash.
-				evaluator.Process(program.text, m_shaderPath, include: null, program.isInclude ? null : lines);
+				ProcessProgram(evaluator, program.text, m_shaderPath, depth: 0, include: null, program.isInclude ? null : lines);
 			}
 
 			// Keyword declarations are compared via pass records; the pass car-keyword list changes often and does not affect the clip.

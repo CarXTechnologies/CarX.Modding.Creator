@@ -49,6 +49,7 @@ namespace CarX.Modding.Creator.Publishing
 
 		public ModVisibility Visibility { get; }
 
+		/// <summary>Tags for vendors with free-form tags. mod.io ignores them, see <see cref="ModIoConfig.Tags"/>.</summary>
 		public string[] Tags { get; }
 
 		public ModCreateRequest(
@@ -92,6 +93,7 @@ namespace CarX.Modding.Creator.Publishing
 		/// <summary>Absolute path of the preview image, or empty when the preview should be left untouched.</summary>
 		public string PreviewPath { get; }
 
+		/// <inheritdoc cref="ModCreateRequest.Tags"/>
 		public string[] Tags { get; }
 
 		/// <summary>
