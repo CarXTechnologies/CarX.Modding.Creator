@@ -9,7 +9,10 @@ namespace CarX.Modding.Creator.Publishing
 	/// </summary>
 	public sealed class ModPublisherContext
 	{
-		/// <summary>Tags stamped onto every entry this tool creates, and used to recognise entries on fetch.</summary>
+		/// <summary>
+		/// Tags stamped onto every entry this tool creates, and used to recognise entries on fetch.
+		/// Steam only: mod.io accepts just the tags registered for the game, so it takes them from <see cref="ModIoConfig.Tags"/>.
+		/// </summary>
 		public string[] ContentTags { get; }
 
 		/// <summary>

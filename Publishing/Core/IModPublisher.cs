@@ -92,7 +92,10 @@ namespace CarX.Modding.Creator.Publishing
 		/// </summary>
 		public Task<ModOperationResult> DeleteItemAsync(ModItemKey key, CancellationToken cancellationToken);
 
-		/// <summary>Url of the entry page on the vendor site, or empty when the vendor has no such page.</summary>
+		/// <summary>
+		/// Url of the entry page on the vendor site, or empty when the vendor has no such page or its address is not known
+		/// yet: mod.io reports it only together with the entry, so the entry has to be fetched or created first.
+		/// </summary>
 		public string GetItemUrl(ModItemKey key);
 	}
 }
