@@ -12,7 +12,7 @@ namespace CarX.Modding.Creator.Runtime
 	/// <summary>rendercore mirror data for <see cref="ModRenderCoreVariants"/>.</summary>
 	internal static class ModRenderCoreVariantTable
 	{
-		public const string LockContentHash = "18a9bda74e4a";
+		public const string LockContentHash = "59823ae4196d";
 
 		public static ModRenderCoreVariant[] CreateVariants()
 		{
